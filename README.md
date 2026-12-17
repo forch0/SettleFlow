@@ -24,7 +24,8 @@ engineering decisions and the build plan live in
 | Background jobs | Celery + Redis, DB-backed job tracking |
 | Auth | JWT access tokens + rotating refresh cookies, scrypt KDF |
 | Money | Integer minor units — never floats |
-| Tests | pytest + Hypothesis + Testcontainers (real Postgres) |
+| Tests | pytest + Testcontainers (real Postgres), seeded-PRNG property tests |
+| Observability | Prometheus `/metrics`, request IDs, append-only event history |
 | Frontend | React/TS (Phase 8 — backend is built first) |
 
 ## Quickstart
@@ -73,11 +74,13 @@ backend/
   app/
     core/            # config, database, security, error envelope, counters
     shared/          # money (minor units), currencies, pagination
-    modules/         # auth, organizations, users, audit (+ imports,
-                     #  reconciliation, exceptions, periods … in later phases)
+    modules/         # auth, organizations, users, audit, providers, imports,
+                     #  transactions, reconciliation(+engine), exceptions,
+                     #  settlements, periods, reporting
     workers/         # Celery app, jobs table, task definitions
     tests/
   alembic/           # schema migrations
+benchmarks/          # k6 load-test harness
 docs/                # product spec + implementation plan
 docker-compose.yml
 ```

@@ -41,3 +41,14 @@ Decisions + phase plan: `docs/implementation-plan.md`.
   duplicates insert flagged `is_duplicate` with `duplicate_of_id`, never silently dropped.
 - File rows + import counters + job completion commit in ONE transaction;
   job bookkeeping (heartbeat/fail) uses a separate session.
+- Engine is pure: `EngineRecord`s in, `MatchDecision`s+`ExceptionDraft`s out.
+  No DB/clock/globals; sorted iteration; `run_at` injected. Stage order:
+  duplicates → reference → alias → 1:N → N:1 → fallback → classification.
+- History tables order by `seq` identity column, not `created_at` — rows in
+  one transaction share a timestamp.
+- `transaction_settlements` legs are unique per *match* (reruns re-evidence
+  the same pair); `settlement_state` dedupes by provider transaction.
+- `db_session` fixture uses `join_transaction_mode="create_savepoint"` so
+  production rollbacks don't destroy fixture rows.
+- Hypothesis's compiled plugin is blocked — pytest disables it via addopts;
+  property tests use seeded `random.Random` instead.
