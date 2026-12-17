@@ -92,8 +92,11 @@ def create_run(
     rule_snapshot = {
         "provider_rule_version_id": str(rule_version.id) if rule_version else None,
         "provider_rule_version": rule_version.version if rule_version else None,
-        "reference_aliases": (rule_version.mapping_configuration or {}).get(
-            "reference_aliases", []
+        "reference_aliases": (
+            (rule_version.mapping_configuration or {}).get("reference_aliases")
+            or (rule_version.mapping_configuration or {}).get(
+                "reference_transforms", []
+            )
         )
         if rule_version
         else [],

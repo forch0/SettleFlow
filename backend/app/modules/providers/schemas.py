@@ -26,19 +26,19 @@ class ColumnMapping(BaseModel):
 class MappingConfiguration(BaseModel):
     columns: ColumnMapping
     status_map: dict[str, str] = Field(default_factory=dict)
-    reference_transforms: list[dict[str, Any]] = Field(default_factory=list)
+    reference_aliases: list[dict[str, Any]] = Field(default_factory=list)
 
 
 class FeeConfiguration(BaseModel):
-    """Declarative fee rule (spec §7). Evaluated by the engine in Phase 4."""
+    """Declarative fee rule (spec §7) — the shape the engine's
+    ``parse_fee_config`` consumes verbatim from the run snapshot."""
 
     type: str = Field(pattern="^(fixed|percentage|fixed_plus_percentage)$")
-    fixed_minor: int | None = Field(default=None, ge=0)
-    percentage: str | None = None  # decimal string, e.g. "1.5" = 1.5%
+    fixed_amount_minor: int | None = Field(default=None, ge=0)
+    percentage_bps: int | None = Field(default=None, ge=0)
     min_fee_minor: int | None = Field(default=None, ge=0)
     max_fee_minor: int | None = Field(default=None, ge=0)
-    rounding: str = Field(default="half_even", pattern="^(half_even|down|up)$")
-    transaction_types: list[str] | None = None
+    applicable_statuses: list[str] | None = None
 
 
 class ProviderCreate(BaseModel):

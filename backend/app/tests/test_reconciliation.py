@@ -1,5 +1,6 @@
 """Integration tests: run creation, execution, results, lifecycle."""
 
+import json
 import uuid
 
 import pytest
@@ -240,3 +241,70 @@ class TestRunLifecycle:
             .where(ReconciliationMatch.reconciliation_run_id == uuid.UUID(run_id))
         )
         assert matches == 2
+
+
+class TestRuleConfigurationPropagation:
+    """API-declared fee + alias config must reach the engine through the
+    run snapshot — the demo fixture caught a schema/engine field-name
+    drift that silently disabled both."""
+
+    def test_fee_and_alias_rules_reach_engine(
+        self, client: TestClient, db_session: Session
+    ):
+        token = admin_token(client)
+        provider_id = make_provider(
+            client, token,
+            fee_configuration={
+                "type": "fixed", "fixed_amount_minor": 5_000,
+            },
+            reference_aliases=[{
+                "id": "strip_pl", "field": "provider_reference",
+                "transform": "strip_prefix", "argument": "PL-",
+            }],
+            extra_columns={"provider_reference": "provider_reference"},
+        )
+        internal = import_csv(
+            client, db_session, token,
+            (
+                b"reference,amount,currency,transaction_date,status\n"
+                b"TXN-FEE,25000.00,NGN,2020-12-01T10:00:00Z,successful\n"
+                b"TXN-ALS,500.00,NGN,2020-12-01T11:00:00Z,successful\n"
+            ),
+            "internal",
+        )
+        provider = import_csv(
+            client, db_session, token,
+            (
+                b"reference,amount,currency,transaction_date,status,"
+                b"provider_reference\n"
+                b"TXN-FEE,24950.00,NGN,2020-12-01T10:00:00Z,successful,\n"
+                b"PL-TXN-ALS,500.00,NGN,2020-12-01T11:00:00Z,successful,"
+                b"PL-TXN-ALS\n"
+            ),
+            "provider", provider_id,
+        )
+        body = create_run(
+            client, token, internal["id"], provider["id"]
+        )
+        execute_run(db_session, body["run"]["id"])
+
+        run_id = uuid.UUID(body["run"]["id"])
+        matches = db_session.scalars(
+            select(ReconciliationMatch).where(
+                ReconciliationMatch.reconciliation_run_id == run_id
+            )
+        ).all()
+        # fee rule explains the ₦50 deduction; alias rule resolves the
+        # provider's PL- prefix — both only work if the snapshot carried
+        # the config through.
+        assert sorted(m.outcome for m in matches) == [
+            "exact_match", "fee_adjusted_match",
+        ]
+        alias_match = next(m for m in matches if m.outcome == "exact_match")
+        assert "strip_pl" in json.dumps(alias_match.evidence)
+
+        run = db_session.get(ReconciliationRun, run_id)
+        assert run is not None
+        snapshot = run.rule_snapshot or {}
+        assert snapshot["fee_configuration"]["fixed_amount_minor"] == 5_000
+        assert snapshot["reference_aliases"][0]["id"] == "strip_pl"

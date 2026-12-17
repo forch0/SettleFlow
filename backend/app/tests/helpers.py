@@ -33,7 +33,14 @@ def admin_token(client: TestClient, org: str = "Acme Markets") -> str:
     return login(client, "admin@acme.dev", PASSWORD)
 
 
-def make_provider(client: TestClient, token: str, code: str = "paylocal") -> str:
+def make_provider(
+    client: TestClient,
+    token: str,
+    code: str = "paylocal",
+    fee_configuration: dict | None = None,
+    reference_aliases: list[dict] | None = None,
+    extra_columns: dict[str, str] | None = None,
+) -> str:
     resp = client.post(
         "/api/v1/providers",
         headers=auth_headers(token),
@@ -41,19 +48,23 @@ def make_provider(client: TestClient, token: str, code: str = "paylocal") -> str
     )
     assert resp.status_code == 201, resp.text
     provider_id = resp.json()["id"]
+    columns = {
+        "reference": "reference",
+        "amount": "amount",
+        "currency": "currency",
+        "transaction_date": "transaction_date",
+        "status": "status",
+        **(extra_columns or {}),
+    }
     resp = client.post(
         f"/api/v1/providers/{provider_id}/versions",
         headers=auth_headers(token),
         json={
             "mapping_configuration": {
-                "columns": {
-                    "reference": "reference",
-                    "amount": "amount",
-                    "currency": "currency",
-                    "transaction_date": "transaction_date",
-                    "status": "status",
-                }
+                "columns": columns,
+                "reference_aliases": reference_aliases or [],
             },
+            "fee_configuration": fee_configuration,
             "effective_from": "2020-01-01T00:00:00Z",
         },
     )
