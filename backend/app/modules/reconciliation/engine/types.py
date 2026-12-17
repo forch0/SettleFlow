@@ -9,15 +9,20 @@ deterministically replayable.
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from app.modules.reconciliation.engine.fees import FeeConfig
 
 # Bumped whenever normalization or matching semantics change — pinned on
 # every run so completed runs are reproducible from their stored versions.
 NORMALIZATION_VERSION = "1.0"
-ENGINE_VERSION = "1.0"
+ENGINE_VERSION = "1.1"
 
 RULE_REFERENCE = "REFERENCE_AMOUNT_CURRENCY"
 RULE_ALIAS_PREFIX = "ALIAS"
+RULE_GROUP = "GROUP"
+RULE_FALLBACK = "FALLBACK_AMOUNT_CURRENCY_WINDOW"
 
 
 @dataclass(frozen=True)
@@ -30,6 +35,7 @@ class EngineRecord:
     amount_minor: int
     currency: str
     gross_amount_minor: int | None
+    fee_amount_minor: int | None
     net_amount_minor: int | None
     transaction_status: str
     transaction_date: datetime
@@ -64,6 +70,11 @@ class EngineContext:
     run_at: datetime
     alias_rules: tuple[AliasRule, ...] = ()
     matching_rules_version: str = "1"
+    fee_config: "FeeConfig | None" = None
+    settlement_grace_days: int = 5
+    fallback_window_days: int = 3
+    max_group_size: int = 10
+    max_group_candidates: int = 500
 
 
 @dataclass(frozen=True)
@@ -82,6 +93,24 @@ class Check:
         }
 
 
+@dataclass(frozen=True)
+class SettlementLeg:
+    """One persisted settlement entry a match implies (spec §14).
+
+    Links an internal transaction to the provider record that (part-)settled
+    it; ``transaction_settlements`` rows are derived from these.
+    """
+
+    internal_id: uuid.UUID
+    provider_id: uuid.UUID
+    gross_amount_minor: int
+    fee_amount_minor: int
+    net_amount_minor: int
+    settled_amount_minor: int
+    currency: str
+    settlement_date: datetime | None
+
+
 @dataclass
 class MatchDecision:
     match_type: str
@@ -91,6 +120,7 @@ class MatchDecision:
     internal_ids: list[uuid.UUID]
     provider_ids: list[uuid.UUID]
     evidence: dict[str, Any]
+    settlement_legs: list[SettlementLeg] = field(default_factory=list)
 
 
 @dataclass

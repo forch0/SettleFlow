@@ -12,6 +12,7 @@ from app.modules.imports import models as _imports  # noqa: F401
 from app.modules.organizations import models as _organizations  # noqa: F401
 from app.modules.providers import models as _providers  # noqa: F401
 from app.modules.reconciliation import models as _reconciliation  # noqa: F401
+from app.modules.settlements import models as _settlements  # noqa: F401
 from app.modules.transactions import models as _transactions  # noqa: F401
 from app.modules.users import models as _users  # noqa: F401
 from app.workers import models as _workers  # noqa: F401

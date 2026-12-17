@@ -10,24 +10,32 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.counters import next_reference
 from app.modules.exceptions.models import ReconciliationException
+from app.modules.providers.models import Provider
 from app.modules.reconciliation.engine import (
     AliasRule,
     EngineContext,
     EngineRecord,
     run_matching,
 )
+from app.modules.reconciliation.engine.fees import (
+    expected_fee,
+    parse_fee_config,
+)
 from app.modules.reconciliation.models import (
+    MatchOutcome,
     ReconciliationMatch,
     ReconciliationMatchItem,
     ReconciliationRun,
     RunStatus,
 )
-from app.modules.transactions.models import Transaction
+from app.modules.settlements.models import TransactionSettlement
+from app.modules.transactions.models import SettlementState, Transaction
 from app.workers.jobs import claim_job, complete_job, fail_job, worker_id
 from app.workers.models import Job
 
@@ -42,6 +50,7 @@ def _to_engine_record(t: Transaction) -> EngineRecord:
         amount_minor=t.amount_minor,
         currency=t.currency,
         gross_amount_minor=t.gross_amount_minor,
+        fee_amount_minor=t.fee_amount_minor,
         net_amount_minor=t.net_amount_minor,
         transaction_status=t.transaction_status,
         transaction_date=t.transaction_date,
@@ -141,6 +150,100 @@ def process_run_job(
         return "retry_later"
 
 
+def _build_context(db: Session, run: ReconciliationRun, now: datetime) -> EngineContext:
+    """Reconstruct the engine context from the run's pinned snapshot.
+
+    Operational bounds (grace period, group limits) come from provider
+    configuration first and global settings second — they are operating
+    parameters, not matching-rule versions.
+    """
+    settings = get_settings()
+    provider_cfg: dict[str, Any] = {}
+    if run.provider_id is not None:
+        provider = db.get(Provider, run.provider_id)
+        if provider is not None and provider.configuration:
+            provider_cfg = provider.configuration
+
+    return EngineContext(
+        run_at=now,
+        alias_rules=_alias_rules(run.rule_snapshot),
+        matching_rules_version=run.matching_rules_version,
+        fee_config=parse_fee_config(
+            (run.rule_snapshot or {}).get("fee_configuration")
+        ),
+        settlement_grace_days=int(
+            provider_cfg.get(
+                "settlement_grace_days", settings.settlement_grace_days
+            )
+        ),
+        fallback_window_days=int(
+            provider_cfg.get("fallback_window_days", 3)
+        ),
+        max_group_size=int(
+            provider_cfg.get("max_group_size", settings.max_group_size)
+        ),
+        max_group_candidates=int(
+            provider_cfg.get("max_group_candidates", settings.max_group_candidates)
+        ),
+    )
+
+
+def _update_settlement_states(
+    db: Session, run: ReconciliationRun, ctx: EngineContext
+) -> None:
+    """Derive each touched internal transaction's settlement_state.
+
+    Settled totals sum ALL settlement entries for the transaction (prior
+    runs count too — a transaction may settle across imports). Expected is
+    the gross net of the configured fee, matching the engine's expectation.
+    """
+    internal_ids = db.scalars(
+        select(Transaction.id).where(
+            Transaction.import_id == run.internal_import_id,
+            Transaction.source == "internal",
+            Transaction.is_duplicate.is_(False),
+        )
+    ).all()
+    for txn_id in internal_ids:
+        txn = db.get(Transaction, txn_id)
+        if txn is None:
+            continue
+        settled = (
+            db.scalar(
+                select(func.coalesce(func.sum(TransactionSettlement.settled_amount_minor), 0))
+                .where(TransactionSettlement.transaction_id == txn_id)
+            )
+            or 0
+        )
+        if settled == 0:
+            continue
+        expected = txn.amount_minor
+        if ctx.fee_config is not None:
+            expected = txn.amount_minor - expected_fee(
+                txn.amount_minor, ctx.fee_config
+            )
+        if settled == expected:
+            txn.settlement_state = SettlementState.SETTLED.value
+        elif settled < expected:
+            txn.settlement_state = SettlementState.PARTIALLY_SETTLED.value
+        else:
+            txn.settlement_state = SettlementState.OVER_SETTLED.value
+
+    # Successful internals that stayed unmatched past the grace window are
+    # delayed — evidenced by the MISSING_SETTLEMENT exceptions for this run.
+    delayed_ids = db.scalars(
+        select(ReconciliationException.internal_transaction_id).where(
+            ReconciliationException.reconciliation_run_id == run.id,
+            ReconciliationException.exception_type == "missing_settlement",
+            ReconciliationException.internal_transaction_id.is_not(None),
+        )
+    ).all()
+    for delayed_id in delayed_ids:
+        txn = db.get(Transaction, delayed_id)
+        if txn is not None:
+            txn.settlement_state = SettlementState.DELAYED.value
+
+
 def _execute_run(
     db: Session, job: Job, run: ReconciliationRun, owner: str
 ) -> None:
@@ -150,13 +253,14 @@ def _execute_run(
     db.flush()
 
     internal, provider = _load_records(db, run)
-    ctx = EngineContext(
-        run_at=run.started_at,
-        alias_rules=_alias_rules(run.rule_snapshot),
-        matching_rules_version=run.matching_rules_version,
-    )
+    ctx = _build_context(db, run, run.started_at)
     result = run_matching(internal, provider, ctx)
 
+    settled_outcomes = {
+        MatchOutcome.EXACT_MATCH.value,
+        MatchOutcome.FEE_ADJUSTED_MATCH.value,
+        MatchOutcome.GROUP_MATCH.value,
+    }
     for decision in result.matches:
         match = ReconciliationMatch(
             organization_id=run.organization_id,
@@ -185,6 +289,22 @@ def _execute_run(
                     record_role="provider",
                 )
             )
+        if decision.outcome in settled_outcomes:
+            for leg in decision.settlement_legs:
+                db.add(
+                    TransactionSettlement(
+                        organization_id=run.organization_id,
+                        transaction_id=leg.internal_id,
+                        provider_transaction_id=leg.provider_id,
+                        reconciliation_match_id=match.id,
+                        gross_amount_minor=leg.gross_amount_minor,
+                        fee_amount_minor=leg.fee_amount_minor,
+                        net_amount_minor=leg.net_amount_minor,
+                        settled_amount_minor=leg.settled_amount_minor,
+                        currency=leg.currency,
+                        settlement_date=leg.settlement_date,
+                    )
+                )
 
     for draft in result.exceptions:
         db.add(
@@ -205,6 +325,8 @@ def _execute_run(
                 evidence=draft.evidence,
             )
         )
+
+    _update_settlement_states(db, run, ctx)
 
     run.total_internal_records = len(internal)
     run.total_provider_records = len(provider)
