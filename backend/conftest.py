@@ -50,10 +50,16 @@ def engine(database_url: str) -> Iterator[Engine]:
 
 @pytest.fixture
 def db_session(engine: Engine) -> Iterator[Session]:
-    """Session bound to an outer transaction, rolled back after each test."""
+    """Session bound to an outer transaction, rolled back after each test.
+
+    ``join_transaction_mode="create_savepoint"`` means service-level
+    ``commit()``/``rollback()`` operate on savepoints — a production
+    rollback restores to the last commit rather than destroying the
+    fixture rows, so failure paths are exercisable in tests.
+    """
     connection = engine.connect()
     transaction = connection.begin()
-    session = Session(bind=connection)
+    session = Session(bind=connection, join_transaction_mode="create_savepoint")
     yield session
     session.close()
     if transaction.is_active:

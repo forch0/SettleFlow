@@ -16,6 +16,7 @@ from starlette.responses import Response as StarletteResponse
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.exceptions import AppError, error_body
+from app.core.metrics import MetricsMiddleware, metrics_response
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
 from app.modules.exceptions.router import router as exceptions_router
@@ -24,6 +25,7 @@ from app.modules.organizations.router import router as organizations_router
 from app.modules.periods.router import router as periods_router
 from app.modules.providers.router import router as providers_router
 from app.modules.reconciliation.router import router as reconciliation_router
+from app.modules.reporting.router import router as reporting_router
 from app.modules.users.router import router as users_router
 
 logger = logging.getLogger("settleflow")
@@ -54,6 +56,7 @@ def create_app() -> FastAPI:
         debug=settings.debug,
     )
     app.add_middleware(RequestIDMiddleware)
+    app.add_middleware(MetricsMiddleware)
 
     @app.exception_handler(AppError)
     async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
@@ -102,6 +105,10 @@ def create_app() -> FastAPI:
         db.execute(text("SELECT 1"))
         return {"status": "ready"}
 
+    @app.get("/metrics", tags=["meta"], include_in_schema=False)
+    def metrics() -> StarletteResponse:
+        return metrics_response()
+
     v1 = APIRouter(prefix="/api/v1")
     v1.include_router(auth_router)
     v1.include_router(organizations_router)
@@ -112,6 +119,7 @@ def create_app() -> FastAPI:
     v1.include_router(reconciliation_router)
     v1.include_router(exceptions_router)
     v1.include_router(periods_router)
+    v1.include_router(reporting_router)
     app.include_router(v1)
 
     return app
