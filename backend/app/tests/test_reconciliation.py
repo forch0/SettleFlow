@@ -9,127 +9,47 @@ from sqlalchemy.orm import Session
 
 from app.modules.exceptions.models import ReconciliationException
 from app.modules.reconciliation.models import ReconciliationMatch, ReconciliationRun
-from app.modules.reconciliation.processing import process_run_job
-from app.tests.helpers import auth_headers, login, provision_org
-from app.workers.models import Job
+from app.tests.helpers import (
+    PASSWORD,
+    admin_token,
+    auth_headers,
+    create_run,
+    execute_run,
+    import_csv,
+    login,
+    make_provider,
+    provision_org,
+)
 
 pytestmark = pytest.mark.integration
 
-PASSWORD = "s3cure-passphrase"
-
+# Dates are far in the past so unmatched successful records are always past
+# the settlement grace window regardless of when the suite runs.
 INTERNAL_CSV = (
     "reference,amount,currency,transaction_date,status\n"
-    "TXN-001,25000.00,NGN,2026-12-10T10:30:00Z,successful\n"
-    "TXN-002,1500.50,USD,2026-12-10T11:00:00Z,successful\n"
-    "TXN-003,45000,NGN,2026-12-11T09:15:00Z,successful\n"
-    "TXN-004,100,NGN,2026-12-11T10:00:00Z,failed\n"
+    "TXN-001,25000.00,NGN,2020-12-10T10:30:00Z,successful\n"
+    "TXN-002,1500.50,USD,2020-12-10T11:00:00Z,successful\n"
+    "TXN-003,45000,NGN,2020-12-11T09:15:00Z,successful\n"
+    "TXN-004,100,NGN,2020-12-11T10:00:00Z,failed\n"
 )
 
 PROVIDER_CSV = (
     "reference,amount,currency,transaction_date,status\n"
-    "TXN-001,25000.00,NGN,2026-12-10T10:30:00Z,successful\n"
-    "TXN-002,1600.00,USD,2026-12-10T11:00:00Z,successful\n"
-    "PRV-ORPHAN,777.00,NGN,2026-12-12T08:00:00Z,successful\n"
+    "TXN-001,25000.00,NGN,2020-12-10T10:30:00Z,successful\n"
+    "TXN-002,1600.00,USD,2020-12-10T11:00:00Z,successful\n"
+    "PRV-ORPHAN,777.00,NGN,2020-12-12T08:00:00Z,successful\n"
 )
-
-
-def _token(client: TestClient) -> str:
-    provision_org(client, "Acme Markets", "admin@acme.dev", PASSWORD)
-    return login(client, "admin@acme.dev", PASSWORD)
-
-
-def _make_provider(client: TestClient, token: str) -> str:
-    resp = client.post(
-        "/api/v1/providers",
-        headers=auth_headers(token),
-        json={"name": "PayLocal", "provider_code": "paylocal"},
-    )
-    provider_id = resp.json()["id"]
-    resp = client.post(
-        f"/api/v1/providers/{provider_id}/versions",
-        headers=auth_headers(token),
-        json={
-            "mapping_configuration": {
-                "columns": {
-                    "reference": "reference",
-                    "amount": "amount",
-                    "currency": "currency",
-                    "transaction_date": "transaction_date",
-                    "status": "status",
-                }
-            },
-            "effective_from": "2026-01-01T00:00:00Z",
-        },
-    )
-    assert resp.status_code == 201, resp.text
-    return provider_id
-
-
-def _import_file(
-    client: TestClient,
-    db_session: Session,
-    token: str,
-    content: bytes,
-    import_type: str,
-    provider_id: str | None = None,
-) -> dict:
-    data = {"provider_id": provider_id} if provider_id else {}
-    resp = client.post(
-        f"/api/v1/imports/{import_type}",
-        headers=auth_headers(token),
-        files={"file": ("data.csv", content, "text/csv")},
-        data=data,
-    )
-    assert resp.status_code == 202, resp.text
-    imp = resp.json()["import"]
-    job = db_session.scalar(
-        select(Job).where(Job.kind == "import.process", Job.resource_id == imp["id"])
-    )
-    assert job is not None
-    from app.modules.imports.processing import process_import_job
-
-    process_import_job(db_session, job.id)
-    return imp
-
-
-def _create_run(
-    client: TestClient, token: str, internal_id: str, provider_id: str,
-    idem_key: str | None = None,
-) -> dict:
-    headers = auth_headers(token)
-    if idem_key:
-        headers["Idempotency-Key"] = idem_key
-    resp = client.post(
-        "/api/v1/reconciliation-runs",
-        headers=headers,
-        json={
-            "internal_import_id": internal_id,
-            "provider_import_id": provider_id,
-        },
-    )
-    assert resp.status_code == 202, resp.text
-    return resp.json()
-
-
-def _execute(db_session: Session, run_id: str) -> str:
-    job = db_session.scalar(
-        select(Job).where(
-            Job.kind == "reconciliation.execute", Job.resource_id == run_id
-        )
-    )
-    assert job is not None
-    return process_run_job(db_session, job.id)
 
 
 @pytest.fixture
 def prepared(client: TestClient, db_session: Session) -> dict:
     """A processed internal import + provider import ready to reconcile."""
-    token = _token(client)
-    provider_id = _make_provider(client, token)
-    internal = _import_file(
+    token = admin_token(client)
+    provider_id = make_provider(client, token)
+    internal = import_csv(
         client, db_session, token, INTERNAL_CSV.encode(), "internal"
     )
-    provider = _import_file(
+    provider = import_csv(
         client, db_session, token, PROVIDER_CSV.encode(), "provider", provider_id
     )
     return {"token": token, "internal": internal, "provider": provider}
@@ -139,14 +59,14 @@ class TestRunLifecycle:
     def test_run_executes_and_produces_evidence(
         self, client: TestClient, db_session: Session, prepared
     ):
-        body = _create_run(
+        body = create_run(
             client, prepared["token"],
             prepared["internal"]["id"], prepared["provider"]["id"],
         )
         run_id = body["run"]["id"]
         assert body["run"]["reference"].startswith("RUN-")
 
-        outcome = _execute(db_session, run_id)
+        outcome = execute_run(db_session, run_id)
         assert outcome == "done"
 
         run = db_session.get(ReconciliationRun, uuid.UUID(run_id))
@@ -194,12 +114,12 @@ class TestRunLifecycle:
     def test_summary_numbers(
         self, client: TestClient, db_session: Session, prepared
     ):
-        body = _create_run(
+        body = create_run(
             client, prepared["token"],
             prepared["internal"]["id"], prepared["provider"]["id"],
         )
         run_id = body["run"]["id"]
-        _execute(db_session, run_id)
+        execute_run(db_session, run_id)
 
         resp = client.get(
             f"/api/v1/reconciliation-runs/{run_id}/summary",
@@ -217,12 +137,12 @@ class TestRunLifecycle:
     def test_idempotency_key_replays_run(
         self, client: TestClient, db_session: Session, prepared
     ):
-        first = _create_run(
+        first = create_run(
             client, prepared["token"],
             prepared["internal"]["id"], prepared["provider"]["id"],
             idem_key="run-key-1",
         )
-        second = _create_run(
+        second = create_run(
             client, prepared["token"],
             prepared["internal"]["id"], prepared["provider"]["id"],
             idem_key="run-key-1",
@@ -238,11 +158,11 @@ class TestRunLifecycle:
     def test_retry_rejects_non_failed_run(
         self, client: TestClient, db_session: Session, prepared
     ):
-        body = _create_run(
+        body = create_run(
             client, prepared["token"],
             prepared["internal"]["id"], prepared["provider"]["id"],
         )
-        _execute(db_session, body["run"]["id"])
+        execute_run(db_session, body["run"]["id"])
         resp = client.post(
             f"/api/v1/reconciliation-runs/{body['run']['id']}/retry",
             headers=auth_headers(prepared["token"]),
@@ -290,7 +210,7 @@ class TestRunLifecycle:
     def test_cross_org_run_invisible(
         self, client: TestClient, db_session: Session, prepared
     ):
-        body = _create_run(
+        body = create_run(
             client, prepared["token"],
             prepared["internal"]["id"], prepared["provider"]["id"],
         )
@@ -305,13 +225,13 @@ class TestRunLifecycle:
     def test_reprocessing_finished_job_is_noop(
         self, client: TestClient, db_session: Session, prepared
     ):
-        body = _create_run(
+        body = create_run(
             client, prepared["token"],
             prepared["internal"]["id"], prepared["provider"]["id"],
         )
         run_id = body["run"]["id"]
-        _execute(db_session, run_id)
-        outcome = _execute(db_session, run_id)  # second claim on finished job
+        execute_run(db_session, run_id)
+        outcome = execute_run(db_session, run_id)  # second claim on finished job
         assert outcome == "already_claimed"
 
         matches = db_session.scalar(

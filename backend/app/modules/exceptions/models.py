@@ -2,8 +2,8 @@
 
 An exception is a persistent operational record — not a notification. It is
 created by a reconciliation run when records can't be cleanly reconciled,
-then progresses through the investigation lifecycle (Phase 5 adds notes,
-assignment, and resolution records).
+then progresses through the investigation lifecycle — events, notes and
+resolution records are append-only companion tables below.
 
 Uniqueness on ``(run, internal txn, provider txn, type)`` — with NULL legs
 collapsed — means a retried run can never mint duplicate exceptions.
@@ -19,6 +19,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Identity,
     Index,
     String,
     func,
@@ -145,4 +146,133 @@ class ReconciliationException(UUIDPrimaryKey, CreatedAt, Base):
         nullable=False,
         server_default=func.now(),
         onupdate=func.now(),
+    )
+
+
+class ResolutionCategory(StrEnum):
+    PROVIDER_SETTLEMENT_DELAY = "provider_settlement_delay"
+    PROVIDER_REPORT_CORRECTION = "provider_report_correction"
+    INTERNAL_TRANSACTION_CORRECTION = "internal_transaction_correction"
+    DUPLICATE_CONFIRMED = "duplicate_confirmed"
+    FEE_DISCREPANCY_EXPLAINED = "fee_discrepancy_explained"
+    REFUND_TIMING_DIFFERENCE = "refund_timing_difference"
+    ACCEPTED_TIMING_DIFFERENCE = "accepted_timing_difference"
+    OTHER = "other"
+
+
+class ExceptionEvent(UUIDPrimaryKey, CreatedAt, Base):
+    """Append-only lifecycle event — history can never be erased (spec §9)."""
+
+    __tablename__ = "exception_events"
+    __table_args__ = (
+        CheckConstraint(
+            "event_type IN ('status_change', 'assignment', 'resolution')",
+            name="exception_event_type_valid",
+        ),
+        Index("ix_exception_events_exception", "exception_id"),
+    )
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    exception_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("reconciliation_exceptions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    # Monotonic ordering key — rows written in one transaction share
+    # created_at, so history is ordered by seq, not time.
+    seq: Mapped[int] = mapped_column(
+        BigInteger, Identity(always=True), nullable=False
+    )
+    event_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    from_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    to_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    actor_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    detail: Mapped[str | None] = mapped_column(String(500), nullable=True)
+
+
+class ExceptionNote(UUIDPrimaryKey, CreatedAt, Base):
+    """Append-only analyst note — no update or delete paths exist."""
+
+    __tablename__ = "exception_notes"
+    __table_args__ = (Index("ix_exception_notes_exception", "exception_id"),)
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    exception_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("reconciliation_exceptions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    seq: Mapped[int] = mapped_column(
+        BigInteger, Identity(always=True), nullable=False
+    )
+    author_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    body: Mapped[str] = mapped_column(String(2000), nullable=False)
+
+
+class ExceptionResolution(UUIDPrimaryKey, CreatedAt, Base):
+    """The resolution record — who, why, when, and the category (spec §9)."""
+
+    __tablename__ = "exception_resolutions"
+    __table_args__ = (
+        CheckConstraint(
+            "category IN ('provider_settlement_delay', "
+            "'provider_report_correction', 'internal_transaction_correction', "
+            "'duplicate_confirmed', 'fee_discrepancy_explained', "
+            "'refund_timing_difference', 'accepted_timing_difference', "
+            "'other')",
+            name="resolution_category_valid",
+        ),
+        CheckConstraint(
+            "outcome IN ('resolved', 'accepted')",
+            name="resolution_outcome_valid",
+        ),
+        Index("ix_exception_resolutions_exception", "exception_id", unique=True),
+    )
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("organizations.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    exception_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("reconciliation_exceptions.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    category: Mapped[str] = mapped_column(String(64), nullable=False)
+    outcome: Mapped[str] = mapped_column(String(16), nullable=False)
+    explanation: Mapped[str] = mapped_column(String(2000), nullable=False)
+    supporting_notes: Mapped[str | None] = mapped_column(
+        String(2000), nullable=True
+    )
+    external_reference: Mapped[str | None] = mapped_column(
+        String(200), nullable=True
+    )
+    evidence: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    resolved_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    resolved_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
     )
