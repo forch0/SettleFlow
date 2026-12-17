@@ -15,6 +15,24 @@ The full product spec lives in [`docs/writing-block.md`](docs/writing-block.md);
 engineering decisions and the build plan live in
 [`docs/implementation-plan.md`](docs/implementation-plan.md).
 
+Design docs in `docs/`: [product-overview](docs/product-overview.md) ·
+[architecture](docs/architecture.md) ·
+[database-design](docs/database-design.md) ·
+[reconciliation-engine](docs/reconciliation-engine.md) ·
+[matching-rules](docs/matching-rules.md) ·
+[fee-calculation](docs/fee-calculation.md) ·
+[import-pipeline](docs/import-pipeline.md) ·
+[exception-lifecycle](docs/exception-lifecycle.md) ·
+[reliability](docs/reliability.md) ·
+[security](docs/security.md) ·
+[testing-strategy](docs/testing-strategy.md) ·
+[performance-results](docs/performance-results.md) ·
+[demo-walkthrough](docs/demo-walkthrough.md)
+
+**Try it**: `python backend/scripts/generate_sample_data.py` then
+`python backend/scripts/demo.py` against a running API — see
+[demo-walkthrough](docs/demo-walkthrough.md).
+
 ## Stack
 
 | Layer | Technology |
@@ -80,8 +98,10 @@ backend/
     workers/         # Celery app, jobs table, task definitions
     tests/
   alembic/           # schema migrations
+  scripts/           # sample-data generator, demo driver
 benchmarks/          # k6 load-test harness
-docs/                # product spec + implementation plan
+docs/                # product spec, implementation plan, design docs
+sample-data/         # generated demo dataset + expected results
 docker-compose.yml
 ```
 
