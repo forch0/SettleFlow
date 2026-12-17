@@ -7,7 +7,13 @@ rolled back, so tests are isolated without recreating the schema.
 """
 
 import os
+import tempfile
 from collections.abc import Iterator
+
+# Must run before any `app` import: settings are cached on first use.
+os.environ.setdefault("SETTLEFLOW_STORAGE_DIR", tempfile.mkdtemp(prefix="sf-storage-"))
+# Tests drive processing directly via process_import_job — never touch a broker.
+os.environ.setdefault("SETTLEFLOW_DISPATCH_MODE", "disabled")
 
 import pytest
 from fastapi.testclient import TestClient

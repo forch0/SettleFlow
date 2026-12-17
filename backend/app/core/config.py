@@ -6,6 +6,7 @@ for the full list.
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -34,6 +35,13 @@ class Settings(BaseSettings):
     refresh_token_ttl_seconds: int = 7 * 24 * 60 * 60
     refresh_cookie_name: str = "sf_refresh"
     refresh_cookie_secure: bool = False
+
+    # How enqueued jobs reach a worker:
+    #   celery   — publish to the broker (production)
+    #   inline   — run synchronously on a fresh session (local dev, no Redis)
+    #   disabled — leave jobs pending; callers drive processing explicitly
+    #              (tests, manual replay tooling)
+    dispatch_mode: Literal["celery", "inline", "disabled"] = "celery"
 
     # Uploads / import limits
     storage_dir: Path = Path("./storage")

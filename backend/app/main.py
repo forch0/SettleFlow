@@ -18,7 +18,9 @@ from app.core.database import get_db
 from app.core.exceptions import AppError, error_body
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.router import router as auth_router
+from app.modules.imports.router import router as imports_router
 from app.modules.organizations.router import router as organizations_router
+from app.modules.providers.router import router as providers_router
 from app.modules.users.router import router as users_router
 
 logger = logging.getLogger("settleflow")
@@ -102,6 +104,8 @@ def create_app() -> FastAPI:
     v1.include_router(organizations_router)
     v1.include_router(users_router)
     v1.include_router(audit_router)
+    v1.include_router(providers_router)
+    v1.include_router(imports_router)
     app.include_router(v1)
 
     return app

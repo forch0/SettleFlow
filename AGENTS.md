@@ -21,6 +21,13 @@ Decisions + phase plan: `docs/implementation-plan.md`.
   `.venv` — SQLAlchemy's `*_cy` extensions are disabled (renamed `.pyd.blocked`,
   pure-Python fallbacks load instead), and password hashing uses stdlib
   `hashlib.scrypt` rather than argon2-cffi for the same reason.
+- Docker Desktop's engine is hung; no Redis either. `localhost` resolves to
+  `::1` first where a dead proxy accepts TCP but never answers — broker/socket
+  timeouts in `celery_app` bound this (~10s) rather than stalling requests.
+- `SETTLEFLOW_DISPATCH_MODE` (`celery`|`inline`|`disabled`) routes jobs:
+  tests use `disabled` and call `process_import_job` directly; `inline` runs
+  jobs synchronously in-request for demos without Redis.
+- Tests use `.dev` email domains — `email-validator` rejects `.test` TLD.
 
 ## Conventions
 
@@ -30,3 +37,7 @@ Decisions + phase plan: `docs/implementation-plan.md`.
 - Errors: raise `app.core.exceptions.AppError` subclasses — never hand-build JSON errors.
 - Org isolation: services take `organization_id` explicitly; cross-org reads must 404.
 - Human refs (IMP-/RUN-/EXC-…) via `app.core.counters.next_reference`.
+- Record identity = `normalized_reference` scoped by (org, source, provider);
+  duplicates insert flagged `is_duplicate` with `duplicate_of_id`, never silently dropped.
+- File rows + import counters + job completion commit in ONE transaction;
+  job bookkeeping (heartbeat/fail) uses a separate session.
