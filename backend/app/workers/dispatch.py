@@ -20,14 +20,24 @@ logger = logging.getLogger("settleflow.dispatch")
 
 _TASK_NAMES = {
     "import.process": "settleflow.imports.process",
+    "reconciliation.execute": "settleflow.reconciliation.execute",
+}
+
+_HANDLERS = {
+    "import.process": "app.modules.imports.processing:process_import_job",
+    "reconciliation.execute": (
+        "app.modules.reconciliation.processing:process_run_job"
+    ),
 }
 
 
 def _run_inline(job: Job) -> None:
-    from app.modules.imports.processing import process_import_job
+    import importlib
 
+    module_path, func_name = _HANDLERS[job.kind].split(":")
+    handler = getattr(importlib.import_module(module_path), func_name)
     with SessionLocal() as db:
-        process_import_job(db, job.id, job_session=None)
+        handler(db, job.id, job_session=None)
 
 
 def dispatch_job(db: Session, kind: str, resource_id: str) -> None:

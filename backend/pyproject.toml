@@ -77,7 +77,10 @@ disallow_untyped_defs = false
 
 [tool.pytest.ini_options]
 testpaths = ["app/tests"]
-addopts = "-q"
+# -p no:hypothesispytest: the Hypothesis plugin's compiled _native extension is
+# blocked by Windows Application Control policy on the dev machine; the
+# package is pulled in transitively (testcontainers) and would crash collection.
+addopts = "-q -p no:hypothesispytest"
 markers = [
     "integration: tests that require a real PostgreSQL database",
 ]

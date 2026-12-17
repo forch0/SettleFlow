@@ -26,3 +26,16 @@ def process_import(self: Any, job_id: str) -> str:
     if outcome == "retry_later":
         raise self.retry(countdown=30)
     return outcome
+
+
+@celery_app.task(
+    name="settleflow.reconciliation.execute", bind=True, max_retries=5
+)
+def execute_reconciliation(self: Any, job_id: str) -> str:
+    from app.modules.reconciliation.processing import process_run_job
+
+    with SessionLocal() as db, SessionLocal() as job_db:
+        outcome = process_run_job(db, uuid.UUID(job_id), job_session=job_db)
+    if outcome == "retry_later":
+        raise self.retry(countdown=30)
+    return outcome

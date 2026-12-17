@@ -21,6 +21,7 @@ from app.modules.auth.router import router as auth_router
 from app.modules.imports.router import router as imports_router
 from app.modules.organizations.router import router as organizations_router
 from app.modules.providers.router import router as providers_router
+from app.modules.reconciliation.router import router as reconciliation_router
 from app.modules.users.router import router as users_router
 
 logger = logging.getLogger("settleflow")
@@ -106,6 +107,7 @@ def create_app() -> FastAPI:
     v1.include_router(audit_router)
     v1.include_router(providers_router)
     v1.include_router(imports_router)
+    v1.include_router(reconciliation_router)
     app.include_router(v1)
 
     return app
