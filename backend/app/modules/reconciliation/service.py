@@ -336,6 +336,39 @@ def run_summary(
     }
 
 
+def rerun_run(
+    db: Session, user: User, run_id: uuid.UUID
+) -> ReconciliationRun:
+    """Re-run the same imports under the *current* rule versions.
+
+    Produces a brand-new run with a fresh rule snapshot — the original run
+    and its results stay immutable (reproducibility contract).
+    """
+    source = get_run(db, user.organization_id, run_id)
+    run, _ = create_run(
+        db,
+        user,
+        internal_import_id=source.internal_import_id,
+        provider_import_id=source.provider_import_id,
+        idempotency_key=None,
+    )
+    audit.record(
+        db,
+        organization_id=user.organization_id,
+        user_id=user.id,
+        action="reconciliation_run.rerun",
+        resource_type="reconciliation_run",
+        resource_id=run.id,
+        details={
+            "reference": run.reference,
+            "source_run_id": str(source.id),
+            "source_reference": source.reference,
+        },
+    )
+    db.commit()
+    return run
+
+
 def retry_run(
     db: Session, user: User, run_id: uuid.UUID
 ) -> ReconciliationRun:

@@ -138,9 +138,11 @@ def process_run_job(
         db.commit()
         return "done"
     except Exception as exc:
+        # Capture the id before rollback expires the instance.
+        run_id = run.id
         db.rollback()
-        logger.exception("reconciliation run %s failed", run.id)
-        run = db.get(ReconciliationRun, run.id)
+        logger.exception("reconciliation run %s failed", run_id)
+        run = db.get(ReconciliationRun, run_id)
         if run is not None:
             run.status = RunStatus.FAILED.value
             run.last_error = str(exc)[:4000]
@@ -208,13 +210,17 @@ def _update_settlement_states(
         txn = db.get(Transaction, txn_id)
         if txn is None:
             continue
-        settled = (
-            db.scalar(
-                select(func.coalesce(func.sum(TransactionSettlement.settled_amount_minor), 0))
-                .where(TransactionSettlement.transaction_id == txn_id)
+        # Dedupe legs by provider record: a rerun re-evidences the same
+        # settlement pair under a new match — same leg, not new money.
+        leg_rows = db.execute(
+            select(
+                TransactionSettlement.provider_transaction_id,
+                func.max(TransactionSettlement.settled_amount_minor),
             )
-            or 0
-        )
+            .where(TransactionSettlement.transaction_id == txn_id)
+            .group_by(TransactionSettlement.provider_transaction_id)
+        ).all()
+        settled = sum(int(amount) for _, amount in leg_rows)
         if settled == 0:
             continue
         expected = txn.amount_minor

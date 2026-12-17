@@ -20,6 +20,10 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
 )
+
+# NOTE: uniqueness is scoped to the match, not the raw pair — a rerun of the
+# same imports legitimately re-evidences the same settlement leg under a new
+# match row. Settlement-state derivation dedupes by provider_transaction_id.
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -31,9 +35,10 @@ class TransactionSettlement(UUIDPrimaryKey, CreatedAt, Base):
     __table_args__ = (
         CheckConstraint("settled_amount_minor > 0", name="settled_positive"),
         UniqueConstraint(
+            "reconciliation_match_id",
             "provider_transaction_id",
             "transaction_id",
-            name="uq_settlements_pair",
+            name="uq_settlements_match_pair",
         ),
         Index("ix_settlements_txn", "transaction_id"),
         Index("ix_settlements_org", "organization_id"),

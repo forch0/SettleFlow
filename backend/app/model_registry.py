@@ -10,6 +10,7 @@ from app.modules.auth import models as _auth  # noqa: F401
 from app.modules.exceptions import models as _exceptions  # noqa: F401
 from app.modules.imports import models as _imports  # noqa: F401
 from app.modules.organizations import models as _organizations  # noqa: F401
+from app.modules.periods import models as _periods  # noqa: F401
 from app.modules.providers import models as _providers  # noqa: F401
 from app.modules.reconciliation import models as _reconciliation  # noqa: F401
 from app.modules.settlements import models as _settlements  # noqa: F401

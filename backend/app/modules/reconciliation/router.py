@@ -146,3 +146,11 @@ def retry_run(run_id: uuid.UUID, db: DbDep, user: WriterDep) -> RunOut:
     run = service.retry_run(db, user, run_id)
     dispatch_job(db, "reconciliation.execute", str(run.id))
     return RunOut.model_validate(run)
+
+
+@router.post("/{run_id}/rerun", response_model=RunOut, status_code=status.HTTP_202_ACCEPTED)
+def rerun_run(run_id: uuid.UUID, db: DbDep, user: WriterDep) -> RunOut:
+    """Re-run the same imports — new run id, original run untouched."""
+    run = service.rerun_run(db, user, run_id)
+    dispatch_job(db, "reconciliation.execute", str(run.id))
+    return RunOut.model_validate(run)
