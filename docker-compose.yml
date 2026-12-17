@@ -1,0 +1,78 @@
+name: settleflow
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: settleflow
+      POSTGRES_PASSWORD: settleflow
+      POSTGRES_DB: settleflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U settleflow -d settleflow"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  migrate:
+    build: ./backend
+    command: alembic upgrade head
+    environment: &app-env
+      SETTLEFLOW_DATABASE_URL: postgresql+psycopg://settleflow:settleflow@db:5432/settleflow
+      SETTLEFLOW_REDIS_URL: redis://redis:6379/0
+      SETTLEFLOW_JWT_SECRET: ${SETTLEFLOW_JWT_SECRET:-dev-insecure-change-me-32-byte-minimum}
+      SETTLEFLOW_ENVIRONMENT: development
+      SETTLEFLOW_STORAGE_DIR: /srv/storage
+    volumes:
+      - storage:/srv/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build: ./backend
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    environment: *app-env
+    volumes:
+      - storage:/srv/storage
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    build: ./backend
+    command: celery -A app.workers.celery_app worker --loglevel=INFO --concurrency=4
+    environment: *app-env
+    volumes:
+      - storage:/srv/storage
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+  storage:
