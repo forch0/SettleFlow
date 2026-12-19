@@ -32,7 +32,13 @@ Design docs in `docs/`: [product-overview](docs/product-overview.md) ·
 
 **Try it**: `python backend/scripts/generate_sample_data.py` then
 `python backend/scripts/demo.py` against a running API — see
-[demo-walkthrough](docs/demo-walkthrough.md).
+[demo-walkthrough](docs/demo-walkthrough.md). Or run the frontend and hit
+`/demo` — one click provisions an org, imports the sample dataset, and
+renders the match explorer against real outcomes.
+
+**Status**: 121 tests green · ruff + mypy clean · 8 migrations ·
+live-verified via `smoke.py` + `demo.py` (46 matches / 7 exceptions
+matching `expected.json` exactly).
 
 ## Stack
 
@@ -45,7 +51,7 @@ Design docs in `docs/`: [product-overview](docs/product-overview.md) ·
 | Money | Integer minor units — never floats |
 | Tests | pytest + Testcontainers (real Postgres), seeded-PRNG property tests |
 | Observability | Prometheus `/metrics`, request IDs, append-only event history |
-| Frontend | React/TS (Phase 8 — backend is built first) |
+| Frontend | React 19 + Vite + TS — TanStack Router/Query, Tailwind v4, GSAP, react-three-fiber |
 
 ## Quickstart
 
@@ -66,9 +72,24 @@ pip install -e ".[dev]"
 cp ../.env.example ../.env
 docker compose up -d db redis
 alembic upgrade head
-uvicorn app.main:app --reload
+SETTLEFLOW_DISPATCH_MODE=inline uvicorn app.main:app --reload
 pytest
 ```
+
+`inline` dispatch runs jobs synchronously in-request — handy for demos
+without a Redis/worker. Tests use `disabled` and invoke processing
+functions directly.
+
+### Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev     # http://localhost:5173 — proxies /api → :8000
+```
+
+`/demo` runs the full pipeline against the live API; `/login` → `/app`
+is the ops console. Build/typecheck: `npm run build` (or `npx tsc -b`).
 
 ### Bootstrap an organization
 
@@ -124,6 +145,19 @@ docker-compose.yml
   status changes never erase history.
 - **Org isolation** — every tenant-owned row carries `organization_id`, scoped
   at the service layer and covered by dedicated cross-tenant tests.
+- **Convergence design system** — the UI encodes the product: internal cyan,
+  provider violet, agreement mint; money in JetBrains Mono tabular; a WebGL
+  convergence hero; a lanes-and-edges Match Explorer with a per-match
+  evidence drawer.
+
+## How a company plugs in
+
+API-first: provision an org, declare provider rule versions (mapping +
+aliases + fee rules), then the daily loop is three calls — upload both
+files, create a run, read exceptions. Ops triage happens in the console
+or via API; period close seals a frozen summary; `/openapi.json` gives
+client SDKs for free. Files are the transport — direct PSP connectors,
+scheduled runs, and outbound webhooks are the documented "where next".
 
 ## Testing
 
