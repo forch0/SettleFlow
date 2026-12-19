@@ -1,112 +1,249 @@
 # SettleFlow
 
-**Financial Reconciliation & Settlement Operations Engine**
+**A financial reconciliation & settlement operations engine — built to be
+read, run, and trusted.**
 
-SettleFlow automates payment settlement reconciliation: it ingests internal
-transaction records and external provider settlement reports, applies
-deterministic multi-stage matching, accounts for fees and partial
-settlements, surfaces explainable evidence for every decision, and provides
-an auditable workflow for investigating and resolving financial exceptions.
+SettleFlow is a production-oriented system that automates the hardest part
+of payment operations: proving that every internal transaction was settled
+correctly by an external provider. It ingests both sides of the ledger,
+matches them through a deterministic seven-stage engine, explains every
+decision with structured evidence, and gives operations teams a governed
+workflow for the exceptions that remain.
 
-> Every financial record is accounted for, every reconciliation decision is
-> explainable, and every resolution is traceable.
+> Every financial record is accounted for. Every reconciliation decision is
+> explainable. Every resolution is traceable.
 
-The full product spec lives in [`docs/writing-block.md`](docs/writing-block.md);
-engineering decisions and the build plan live in
-[`docs/implementation-plan.md`](docs/implementation-plan.md).
+**Verified end-to-end:** 121 tests green · ruff + mypy clean · 8 migrations ·
+live-verified twice — a scripted demo runs real data through the running
+API and diffs outcomes against an expected-results fixture (46 matches /
+7 exceptions, exact).
 
-Design docs in `docs/`: [product-overview](docs/product-overview.md) ·
-[architecture](docs/architecture.md) ·
-[database-design](docs/database-design.md) ·
-[reconciliation-engine](docs/reconciliation-engine.md) ·
-[matching-rules](docs/matching-rules.md) ·
-[fee-calculation](docs/fee-calculation.md) ·
-[import-pipeline](docs/import-pipeline.md) ·
-[exception-lifecycle](docs/exception-lifecycle.md) ·
-[reliability](docs/reliability.md) ·
-[security](docs/security.md) ·
-[testing-strategy](docs/testing-strategy.md) ·
-[performance-results](docs/performance-results.md) ·
-[demo-walkthrough](docs/demo-walkthrough.md) ·
-[ui-plan](docs/ui-plan.md) ·
-[ui-guide](docs/ui-guide.md) — reusable design system for other projects
+---
 
-**Try it**: `python backend/scripts/generate_sample_data.py` then
-`python backend/scripts/demo.py` against a running API — see
-[demo-walkthrough](docs/demo-walkthrough.md). Or run the frontend and hit
-`/demo` — one click provisions an org, imports the sample dataset, and
-renders the match explorer against real outcomes.
+## The problem
 
-**Status**: 121 tests green · ruff + mypy clean · 8 migrations ·
-live-verified via `smoke.py` + `demo.py` (46 matches / 7 exceptions
-matching `expected.json` exactly).
+A payment company records thousands of sales internally, then receives a
+settlement file from its provider (bank, PSP, aggregator). The two sides
+never line up perfectly: fees are deducted, settlements arrive in bulk,
+references get mangled, some sales never settle at all. Today this gets
+reconciled in spreadsheets — unverifiable, unrepeatable, and unauditable.
 
-## Stack
+SettleFlow replaces the spreadsheet with an engine: files in, typed and
+evidenced outcomes out — and a governed workflow for everything that
+needs a human.
 
-| Layer | Technology |
+## What it does — the whole job in one loop
+
+| Step | What happens |
 |---|---|
-| API | Python 3.12, FastAPI (sync SQLAlchemy — see plan D-1) |
-| Database | PostgreSQL 16 + Alembic |
-| Background jobs | Celery + Redis, DB-backed job tracking |
-| Auth | JWT access tokens + rotating refresh cookies, scrypt KDF |
-| Money | Integer minor units — never floats |
-| Tests | pytest + Testcontainers (real Postgres), seeded-PRNG property tests |
-| Observability | Prometheus `/metrics`, request IDs, append-only event history |
-| Frontend | React 19 + Vite + TS — TanStack Router/Query, Tailwind v4, GSAP, react-three-fiber |
+| **Configure** | Each provider gets versioned rules: column mapping, reference aliases (e.g. strip `PL-` prefixes), fee rules from the contract |
+| **Import** | CSV/XLSX streamed through validation, hash-dedupe, and row-level error capture into canonical transactions — one atomic commit per file |
+| **Reconcile** | A pure deterministic engine matches records through seven stages |
+| **Explain** | Every match persists a `checks[]` evidence table — expected vs observed, per field, with the rule version that produced it |
+| **Triage** | Whatever doesn't match becomes a typed, prioritized exception with a full lifecycle: assignment, notes, transitions, governed resolution |
+| **Close** | Reconciliation periods seal with checks (runs terminal, exceptions cleared — or explicitly accepted on record) and a frozen summary snapshot |
+
+## The engine — why it's trustworthy
+
+`backend/app/modules/reconciliation/engine/` is a **pure function**:
+frozen `EngineRecord`s in → `MatchDecision`s + `ExceptionDraft`s out.
+No database, no clock, no globals — so it can be property-tested and
+replayed exactly.
+
+**Stage order** (cheapest certainty first, human judgment last):
+
+```
+duplicates → reference match → alias match → 1:N groups → N:1 groups
+           → fallback candidates → classification
+```
+
+**Determinism contract:** sorted iteration at every decision point ·
+injected `run_at` clock · integer minor-unit arithmetic only · provider
+rule versions snapshotted onto each run. Identical inputs → identical
+outcomes, always (property-tested with shuffled inputs).
+
+**Outcomes:**
+
+| Outcome | Meaning |
+|---|---|
+| `exact_match` | Reference + financial verification passed |
+| `alias_match` | Reference matched via a declared alias rule |
+| `fee_adjusted_match` | Gap fully explained by the provider's fee rule |
+| `group_match` | Settlement leg of a 1:N or N:1 group (bounded subset-sum) |
+| `potential_match` | Same amount + day + currency — nominated for human review, never auto-accepted |
+| `mismatch` | Related by reference but financially divergent → match + typed exception |
+
+**Exceptions raised:** `missing_settlement`, `awaiting_settlement`
+(inside grace window), `amount_mismatch`, `fee_discrepancy`,
+`currency_mismatch`, `status_mismatch`, `duplicate_*`,
+`unknown_provider_transaction` — each with severity + evidence.
+
+**Fee rules** support fixed / percentage(bps) / fixed+percentage with
+floors, caps, and banker's rounding — so a ₦25,000 sale settling at
+₦24,950 under a ₦50-flat rule is *explained*, not flagged. A gap that
+contradicts the fee rule becomes `fee_discrepancy`, not a generic mismatch.
+
+## Reliability by construction
+
+- **Idempotent everywhere** — file-hash dedupe on imports, idempotency-key
+  replay on run creation, atomic job claiming (`UPDATE … WHERE status`),
+  DB unique constraints as the final backstop.
+- **Reruns are safe** — a rerun mints a new run over the same imports;
+  the original stays frozen. Settlement legs are unique per match, so
+  re-evidenced pairs don't double-count.
+- **Append-only history** — audit log, exception events, period events,
+  notes: sequenced by identity columns, never mutated.
+- **Multi-tenant by construction** — every tenant row carries
+  `organization_id`, enforced at the service layer; cross-org reads are
+  404s, covered by dedicated tests.
+- **Crash-safe imports** — parse + dedupe + job completion commit in one
+  transaction; job bookkeeping uses a separate session.
+- **Auth** — short-lived JWT access tokens + rotating refresh cookies;
+  four RBAC roles; deactivated users locked out instantly.
+
+## Feature surface
+
+- **Ingestion**: CSV + XLSX streaming, canonical transactions, duplicate
+  detection (in-file + cross-file), row-level error capture with original
+  payloads, content-hash dedupe
+- **Matching**: seven-stage pipeline, fee-aware verification, alias rules,
+  1:N + N:1 group matching (node-budgeted; oversized groups degrade to
+  human review), fallback candidates, grace-window classification
+- **Settlement tracking**: per-match settlement legs + derived
+  `settlement_state` per transaction (settled / partially_settled /
+  over_settled / delayed), accumulated across runs and imports
+- **Exceptions**: state machine (open → investigating → resolved /
+  accepted / escalated), assignment, notes, resolutions with category +
+  explanation, append-only event history, keyboard-first triage UI
+- **Periods**: named windows with governed close — seal only when clean
+  or accept outstanding with a recorded reason; reopen requires
+  authorization; frozen summary snapshots
+- **Security**: org isolation, RBAC, org/user management, rotating
+  sessions, complete audit log
+- **Observability**: Prometheus `/metrics`, health + readiness probes,
+  request IDs, OpenAPI spec for the whole surface (Swagger + ReDoc)
+- **Reports**: overview rollup, exception + run aggregates, settlement
+  state distribution — all org-scoped
+
+## The frontend
+
+A React 19 + TypeScript ops console with a public marketing site —
+the visual system encodes the product: internal cyan meets provider
+violet and settles into mint.
+
+- **Public**: landing page with a lazy-loaded WebGL convergence hero,
+  numbered chapters (stepper, bento, rail timeline, terminal-evidence
+  card, scenario dossiers), split-screen login, and a **`/demo` page that
+  provisions a real org and runs the actual pipeline live**
+- **Portal**: dashboard · providers + rule-version editor with live fee
+  preview · imports with a 3-step upload wizard and row forensics ·
+  runs + **Match Explorer** (two lanes, outcome-colored edges, evidence
+  drawer) · exception queue + keyboard-first triage workspace · periods
+  with close checklist · reports · team · audit log · settings
+- Dark + light themes, reduced-motion support, skeleton loading, command
+  palette, in-memory token + silent refresh
+
+## Architecture
+
+```
+┌────────────┐   CSV/XLSX    ┌─────────────────────────────────────┐
+│  internal  │ ────────────▶ │  imports → canonical transactions   │
+│  provider  │ ────────────▶ │  (dedupe, validate, atomic commit)  │
+└────────────┘               └───────────────┬─────────────────────┘
+                                             ▼
+                                   ┌───────────────────┐
+                                   │  pure engine      │  EngineRecords in
+                                   │  (7 stages)       │  decisions + drafts out
+                                   └─────────┬─────────┘
+                                             ▼
+                          matches + settlement legs + exceptions
+                                             ▼
+                    ┌────────────────┬──────────────┬───────────────┐
+                    │ exception flow │ period close │ reports/audit │
+                    └────────────────┴──────────────┴───────────────┘
+```
+
+- **Modules** (`backend/app/modules/`): auth, organizations, users,
+  audit, providers, imports, transactions, reconciliation (+engine),
+  exceptions, settlements, periods, reporting — each with models /
+  schemas / service / router
+- **Jobs**: Celery + Redis in production, DB-backed job tracking with
+  atomic claiming; `SETTLEFLOW_DISPATCH_MODE=inline` runs jobs
+  synchronously for demos without Redis
+- **Key invariants**: money is always integer `*_minor` + `currency` —
+  never floats · human refs (`IMP-`, `RUN-`, `EXC-`, `PER-`) via a
+  counter table · history ordered by `seq` identity, not timestamps ·
+  engine stage order is fixed and documented
+- **Schema**: 8 Alembic migrations; org-scoped uniqueness for record
+  identity (`normalized_reference` + org + source + provider)
+
+## API surface — `/api/v1` (44 endpoints, OpenAPI-documented)
+
+| Group | Endpoints |
+|---|---|
+| `auth` | login · refresh · logout · me |
+| `organizations` | provision org + first admin |
+| `users` | list · invite · activate/deactivate (RBAC roles) |
+| `providers` | CRUD + versioned rule configurations |
+| `imports` | internal/provider upload · list · detail · records · row errors |
+| `reconciliation` | create run (idempotent) · list/get · matches · exceptions · summary · retry · rerun |
+| `exceptions` | queue (filtered, paged) · detail · transition · notes · assign · resolve · events |
+| `periods` | list/create · close (with outstanding-accept) · reopen · events |
+| `reports` | org overview rollup · aggregates |
+| `meta` | health · readiness · Prometheus metrics |
+| `audit` | org audit log |
+
+Interactive docs at **`/docs`** and **`/redoc`** when the API is running.
 
 ## Quickstart
 
 ```bash
-docker compose up -d db redis    # infra
-docker compose up migrate api worker   # schema + services
-# or just: docker compose up --build
-```
+# infra (Postgres 16 + Redis)
+docker compose up -d db redis
 
-API is at http://localhost:8000 — interactive docs at `/docs`.
-
-### Local development (without Docker for the app)
-
-```bash
+# backend
 cd backend
-python -m venv .venv && source .venv/Scripts/activate   # or .venv/bin on *nix
+python -m venv .venv && .venv/Scripts/activate    # .venv/bin on *nix
 pip install -e ".[dev]"
 cp ../.env.example ../.env
-docker compose up -d db redis
 alembic upgrade head
 SETTLEFLOW_DISPATCH_MODE=inline uvicorn app.main:app --reload
-pytest
-```
 
-`inline` dispatch runs jobs synchronously in-request — handy for demos
-without a Redis/worker. Tests use `disabled` and invoke processing
-functions directly.
-
-### Frontend
-
-```bash
+# frontend (separate terminal)
 cd frontend
 npm install
-npm run dev     # http://localhost:5173 — proxies /api → :8000
+npm run dev        # http://localhost:5173 → proxies /api → :8000
 ```
 
-`/demo` runs the full pipeline against the live API; `/login` → `/app`
-is the ops console. Build/typecheck: `npm run build` (or `npx tsc -b`).
+**Fastest path to "wow":** open http://localhost:5173/demo — one click
+provisions an org, installs provider rules, imports the checked-in
+sample dataset (one of every engineered case), runs the engine, and
+renders the Match Explorer against verified outcomes.
 
-### Bootstrap an organization
-
-`POST /api/v1/organizations` is the provisioning endpoint (creates org +
-first admin). It is intentionally open for the demo; gate it for real
-deployments.
-
+**Headless demo:**
 ```bash
-curl -X POST localhost:8000/api/v1/organizations \
-  -H 'Content-Type: application/json' \
-  -d '{"name":"Acme Markets","admin_email":"admin@acme.test","admin_password":"s3cure-passphrase"}'
-
-curl -X POST localhost:8000/api/v1/auth/login \
-  -H 'Content-Type: application/json' \
-  -d '{"email":"admin@acme.test","password":"s3cure-passphrase"}'
+python backend/scripts/generate_sample_data.py   # writes sample-data/
+python backend/scripts/demo.py                   # live-run vs expected.json
 ```
+
+**Tests:**
+```bash
+cd backend
+pytest                        # 121 tests — unit + integration (real Postgres)
+TEST_DATABASE_URL=postgresql+psycopg://... pytest   # against existing DB
+ruff check . && mypy app
+```
+
+## How a company plugs in
+
+API-first. One-time setup (`POST /organizations`, `/providers`,
+`/providers/{id}/versions`), then the daily loop is three calls —
+upload internal file, upload provider file, create a run — all
+idempotent. Exceptions feed ops via the console or `GET /exceptions`
+into their own tooling; period close seals a frozen summary;
+`/openapi.json` generates client SDKs. Files are the transport —
+direct PSP connectors, scheduled runs, and outbound webhooks are the
+documented "where next".
 
 ## Repository layout
 
@@ -115,56 +252,45 @@ backend/
   app/
     core/            # config, database, security, error envelope, counters
     shared/          # money (minor units), currencies, pagination
-    modules/         # auth, organizations, users, audit, providers, imports,
+    modules/         # auth, orgs, users, audit, providers, imports,
                      #  transactions, reconciliation(+engine), exceptions,
                      #  settlements, periods, reporting
-    workers/         # Celery app, jobs table, task definitions
-    tests/
-  alembic/           # schema migrations
-  scripts/           # sample-data generator, demo driver
-frontend/            # React 19 + Vite + TS — see docs/ui-plan.md
-  src/lib/           # api client (in-memory token + silent refresh), hooks
+    workers/         # Celery app, jobs table, tasks
+    tests/           # 121 tests — unit, integration, property, failure-matrix
+  alembic/           # 8 schema migrations
+  scripts/           # sample-data generator, demo driver, smoke test
+frontend/
+  src/lib/           # API client (silent refresh), hooks, types, formatters
   src/components/    # ui primitives, domain bits, shell, webgl hero
   src/routes/        # public (landing/login/demo) + /app/* portal
-benchmarks/          # k6 load-test harness
-docs/                # product spec, implementation plan, design docs
-sample-data/         # generated demo dataset + expected results
-docker-compose.yml
+benchmarks/          # k6 load-test harness (3 dataset sizes)
+sample-data/         # deterministic demo dataset + expected.json
+docs/                # spec, implementation plan, 13 design docs, ui-guide
 ```
 
-## Design highlights
+## Design decisions worth noting
 
-- **Deterministic engine** — sorted iteration, injected clock, integer math,
-  rule versions pinned per run; identical inputs always produce identical
-  outcomes (property-tested).
-- **Idempotency everywhere** — file-hash dedupe, atomic job claiming
-  (`UPDATE … WHERE status='pending'`), DB uniqueness constraints as the final
-  backstop against retries and duplicate task delivery.
-- **Explainability** — every match persists structured evidence
-  (rule, per-field expected/observed checks, rule version).
-- **Append-only history** — audit log, exception events, period events;
-  status changes never erase history.
-- **Org isolation** — every tenant-owned row carries `organization_id`, scoped
-  at the service layer and covered by dedicated cross-tenant tests.
-- **Convergence design system** — the UI encodes the product: internal cyan,
-  provider violet, agreement mint; money in JetBrains Mono tabular; a WebGL
-  convergence hero; a lanes-and-edges Match Explorer with a per-match
-  evidence drawer.
+- **Sync SQLAlchemy + threadpool** over async — simpler, and the engine
+  is CPU-bound pure code anyway (documented as plan D-1)
+- **`scrypt` KDF** — stdlib password hashing; no compiled-wheel
+  dependency issues
+- **`seq` identity columns** for history ordering — rows in one
+  transaction share a `created_at`
+- **Savepoint-mode test sessions** — production rollback paths are
+  exercised without destroying fixture rows
+- **Expected-results fixture** — `demo.py` diffs live outcomes against
+  `expected.json`; it already caught a real field-name drift where fee
+  rules and aliases were silently dropped on the API path
 
-## How a company plugs in
+## Where next
 
-API-first: provision an org, declare provider rule versions (mapping +
-aliases + fee rules), then the daily loop is three calls — upload both
-files, create a run, read exceptions. Ops triage happens in the console
-or via API; period close seals a frozen summary; `/openapi.json` gives
-client SDKs for free. Files are the transport — direct PSP connectors,
-scheduled runs, and outbound webhooks are the documented "where next".
+Honest gaps for true hands-off production: scheduled/auto runs, direct
+PSP connectors (files only today), outbound webhooks (consumers poll),
+CSV/accounting export endpoints, real k6 measurements for
+`docs/performance-results.md`.
 
-## Testing
+---
 
-```bash
-cd backend
-pytest                      # unit + integration (testcontainers spins up Postgres)
-TEST_DATABASE_URL=postgresql+psycopg://... pytest   # against an existing DB
-ruff check . && mypy app
-```
+**Stack:** Python 3.12 · FastAPI · PostgreSQL 16 · SQLAlchemy + Alembic ·
+Celery + Redis · pytest + Testcontainers · React 19 · TypeScript · Vite ·
+TanStack Router/Query · Tailwind v4 · GSAP · react-three-fiber
