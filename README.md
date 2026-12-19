@@ -28,7 +28,8 @@ Design docs in `docs/`: [product-overview](docs/product-overview.md) ·
 [testing-strategy](docs/testing-strategy.md) ·
 [performance-results](docs/performance-results.md) ·
 [demo-walkthrough](docs/demo-walkthrough.md) ·
-[ui-plan](docs/ui-plan.md)
+[ui-plan](docs/ui-plan.md) ·
+[ui-guide](docs/ui-guide.md) — reusable design system for other projects
 
 **Try it**: `python backend/scripts/generate_sample_data.py` then
 `python backend/scripts/demo.py` against a running API — see
