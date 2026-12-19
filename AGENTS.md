@@ -12,6 +12,8 @@ Decisions + phase plan: `docs/implementation-plan.md`.
 - Migrate: `alembic upgrade head` · New migration: `alembic revision --autogenerate -m "..."`
 - Run: `uvicorn app.main:app --reload` · Worker: `celery -A app.workers.celery_app worker`
 - Infra: `docker compose up -d db redis` (from repo root)
+- Frontend (from `frontend/`): `npm run dev` (Vite on :5173, proxies `/api` to
+  :8000) · build: `npm run build` · typecheck: `npx tsc -b`
 
 ## Environment notes (this machine)
 
@@ -50,5 +52,12 @@ Decisions + phase plan: `docs/implementation-plan.md`.
   the same pair); `settlement_state` dedupes by provider transaction.
 - `db_session` fixture uses `join_transaction_mode="create_savepoint"` so
   production rollbacks don't destroy fixture rows.
+- Frontend: design tokens live as CSS vars in `src/styles.css` (dark + light);
+  semantic colors internal=cyan / provider=violet / matched=mint are the
+  product language — use tokens, never raw hex. Auth = in-memory access token
+  + rotating refresh cookie via `src/lib/api.ts` (silent refresh on 401).
+  `Page[T]` responses are `{items, total, page, page_size}`; query params are
+  `page`/`page_size` (max 200). Match items carry `transaction_id`+`record_role`
+  only — hydrate via `/imports/{id}/records`.
 - Hypothesis's compiled plugin is blocked — pytest disables it via addopts;
   property tests use seeded `random.Random` instead.

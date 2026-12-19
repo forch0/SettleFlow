@@ -1,0 +1,51 @@
+{
+  "fee_rule": {
+    "type": "fixed",
+    "fixed_amount_minor": 5000
+  },
+  "required_alias_rules": [
+    {
+      "id": "strip_pl",
+      "field": "provider_reference",
+      "transform": "strip_prefix",
+      "argument": "PL-"
+    }
+  ],
+  "matches": {
+    "exact_match": 41,
+    "fee_adjusted_match": 1,
+    "mismatch": 1,
+    "group_match": 2,
+    "potential_match": 1
+  },
+  "exceptions": [
+    {
+      "exception_type": "amount_mismatch",
+      "reference": "TXN-MISM-001"
+    },
+    {
+      "exception_type": "duplicate_internal_record",
+      "reference": "TXN-GRP-001"
+    },
+    {
+      "exception_type": "missing_settlement",
+      "reference": "TXN-MISS-001"
+    },
+    {
+      "exception_type": "unknown_provider_transaction",
+      "reference": "PRV-ORPHAN"
+    },
+    {
+      "exception_type": "unknown_provider_transaction",
+      "reference": "PRV-DUP (first row)"
+    },
+    {
+      "exception_type": "potential_match",
+      "reference": "TXN-FB-001"
+    },
+    {
+      "exception_type": "duplicate_provider_record",
+      "reference": "PRV-DUP"
+    }
+  ]
+}

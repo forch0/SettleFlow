@@ -1,0 +1,179 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter-tight';
+@import '@fontsource-variable/jetbrains-mono';
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+@theme inline {
+  --font-sans: 'Inter Tight Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  /* semantic */
+  --color-internal: var(--internal);
+  --color-provider: var(--provider);
+  --color-matched: var(--matched);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+  --color-accent: var(--accent);
+  --color-accent-2: var(--accent-2);
+
+  /* surfaces + text + borders */
+  --color-bg-0: var(--bg-0);
+  --color-bg-1: var(--bg-1);
+  --color-surface-1: var(--surface-1);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text-1: var(--text-1);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
+}
+
+:root,
+[data-theme='dark'] {
+  --bg-0: #06090f;
+  --bg-1: #0b1119;
+  --surface-1: #101927;
+  --surface-2: #16202f;
+  --surface-3: #1d2a3e;
+  --border: #1e2b3f;
+  --border-strong: #2b3b54;
+  --text-1: #e8eef7;
+  --text-2: #94a6be;
+  --text-3: #5b6b83;
+
+  --internal: #4cc9f0;
+  --provider: #9d8df1;
+  --matched: #3ddc97;
+  --warn: #fbbf24;
+  --danger: #f97066;
+  --accent: #3ddc97;
+  --accent-2: #4cc9f0;
+
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --bg-0: #f2f5f9;
+  --bg-1: #fafbfd;
+  --surface-1: #ffffff;
+  --surface-2: #f6f8fb;
+  --surface-3: #edf1f7;
+  --border: #dde4ee;
+  --border-strong: #bfcce0;
+  --text-1: #0b1119;
+  --text-2: #45546b;
+  --text-3: #7d8ca3;
+
+  --internal: #0891b2;
+  --provider: #6d5fd3;
+  --matched: #0da271;
+  --warn: #d97706;
+  --danger: #dc2626;
+  --accent: #0da271;
+  --accent-2: #0891b2;
+
+  color-scheme: light;
+}
+
+html {
+  font-family: var(--font-sans);
+  background: var(--bg-0);
+  color: var(--text-1);
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--accent) 30%, transparent);
+}
+
+/* signature decelerate-snap — "the settle" */
+:root {
+  --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* grain overlay for hero surfaces */
+.grain::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.035;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* convergence wash — cyan left, violet right */
+.convergence-wash {
+  background:
+    radial-gradient(
+      ellipse 60% 50% at 20% 30%,
+      color-mix(in oklab, var(--internal) 9%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 60% 50% at 80% 60%,
+      color-mix(in oklab, var(--provider) 9%, transparent),
+      transparent 70%
+    );
+}
+
+.brand-gradient {
+  background: linear-gradient(120deg, var(--internal), var(--matched));
+}
+
+.text-gradient {
+  background: linear-gradient(120deg, var(--internal), var(--matched));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* skeleton shimmer */
+.skeleton {
+  background: linear-gradient(
+    120deg,
+    var(--surface-2) 30%,
+    var(--surface-3) 50%,
+    var(--surface-2) 70%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* scrollbars */
+* {
+  scrollbar-width: thin;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* focus */
+:focus-visible {
+  outline: 2px solid var(--border-strong);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

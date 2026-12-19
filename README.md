@@ -100,6 +100,10 @@ backend/
     tests/
   alembic/           # schema migrations
   scripts/           # sample-data generator, demo driver
+frontend/            # React 19 + Vite + TS — see docs/ui-plan.md
+  src/lib/           # api client (in-memory token + silent refresh), hooks
+  src/components/    # ui primitives, domain bits, shell, webgl hero
+  src/routes/        # public (landing/login/demo) + /app/* portal
 benchmarks/          # k6 load-test harness
 docs/                # product spec, implementation plan, design docs
 sample-data/         # generated demo dataset + expected results
