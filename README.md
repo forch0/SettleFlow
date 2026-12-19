@@ -268,29 +268,6 @@ sample-data/         # deterministic demo dataset + expected.json
 docs/                # spec, implementation plan, 13 design docs, ui-guide
 ```
 
-## Design decisions worth noting
-
-- **Sync SQLAlchemy + threadpool** over async — simpler, and the engine
-  is CPU-bound pure code anyway (documented as plan D-1)
-- **`scrypt` KDF** — stdlib password hashing; no compiled-wheel
-  dependency issues
-- **`seq` identity columns** for history ordering — rows in one
-  transaction share a `created_at`
-- **Savepoint-mode test sessions** — production rollback paths are
-  exercised without destroying fixture rows
-- **Expected-results fixture** — `demo.py` diffs live outcomes against
-  `expected.json`; it already caught a real field-name drift where fee
-  rules and aliases were silently dropped on the API path
-
-## Where next
-
-Honest gaps for true hands-off production: scheduled/auto runs, direct
-PSP connectors (files only today), outbound webhooks (consumers poll),
-CSV/accounting export endpoints, real k6 measurements for
-`docs/performance-results.md`.
-
----
-
 **Stack:** Python 3.12 · FastAPI · PostgreSQL 16 · SQLAlchemy + Alembic ·
 Celery + Redis · pytest + Testcontainers · React 19 · TypeScript · Vite ·
 TanStack Router/Query · Tailwind v4 · GSAP · react-three-fiber
