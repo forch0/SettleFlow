@@ -13,6 +13,15 @@ const Hero = lazy(() =>
   })),
 )
 
+const STEPS = [
+  ['Configure', 'Mapping, aliases & fee rules — versioned per provider'],
+  ['Import', 'CSV/XLSX → validated, deduped, canonical transactions'],
+  ['Reconcile', 'Deterministic engine — same inputs, identical outcomes'],
+  ['Explain', 'Every match carries expected-vs-observed evidence'],
+  ['Triage', 'Exceptions get owners, notes & governed resolutions'],
+  ['Close', 'Periods seal with a frozen summary snapshot'],
+]
+
 const STAGES = [
   ['1', 'Duplicates', 'In-file repeats are flagged and parked — the first-seen stays matchable.'],
   ['2', 'Reference', 'Normalized references pair records one-to-one.'],
@@ -31,6 +40,57 @@ const RELIABILITY: [React.ComponentType<{ size?: number; className?: string }>, 
   [FileUp, 'Crash-safe imports', 'Parse + dedupe + job completion commit in one transaction.'],
   [GitCompareArrows, 'Deterministic engine', 'Sorted iteration, injected clock, integer minor units — replayable always.'],
 ]
+
+const USE_CASES = [
+  {
+    who: 'Fintech ops teams',
+    pain: 'Daily PSP settlement files vs spreadsheets',
+    gets: 'Upload → run → a typed exception queue instead of manual diffing. What took hours takes minutes.',
+    accent: 'var(--internal)',
+  },
+  {
+    who: 'Finance managers',
+    pain: 'Period close that nobody can fully sign off',
+    gets: 'Governed close: seal only when clean, or accept exceptions on record — with a frozen summary snapshot.',
+    accent: 'var(--matched)',
+  },
+  {
+    who: 'Platform engineers',
+    pain: 'Reconciliation logic rotting inside business apps',
+    gets: 'A deterministic engine behind a versioned API — idempotent jobs, replayable runs, OpenAPI-first.',
+    accent: 'var(--provider)',
+  },
+  {
+    who: 'Audit & compliance',
+    pain: 'Decisions nobody can explain six months later',
+    gets: 'Every match ships expected-vs-observed evidence; every action lands in append-only history.',
+    accent: 'var(--warn)',
+  },
+]
+
+/** Consistent section header — numbered eyebrow makes every section distinct. */
+function SectionHead({
+  n,
+  eyebrow,
+  title,
+  sub,
+}: {
+  n: string
+  eyebrow: string
+  title: string
+  sub?: string
+}) {
+  return (
+    <div className="reveal mx-auto max-w-2xl text-center">
+      <p className="font-mono text-[11px] uppercase tracking-[0.25em]">
+        <span className="text-matched">{n}</span>
+        <span className="text-text-3"> / {eyebrow}</span>
+      </p>
+      <h2 className="mt-3 text-3xl font-semibold tracking-tight">{title}</h2>
+      {sub && <p className="mt-3 text-text-2">{sub}</p>}
+    </div>
+  )
+}
 
 export function Landing() {
   const root = useRef<HTMLDivElement>(null)
@@ -53,11 +113,11 @@ export function Landing() {
           scrollTrigger: { trigger: el, start: 'top 85%' },
         })
       })
-      gsap.utils.toArray<HTMLElement>('.stage-row').forEach((el, i) => {
+      gsap.utils.toArray<HTMLElement>('.rail-item').forEach((el) => {
         gsap.from(el, {
           opacity: 0,
-          x: i % 2 ? 40 : -40,
-          duration: 0.6,
+          x: -24,
+          duration: 0.55,
           ease: 'power3.out',
           scrollTrigger: { trigger: el, start: 'top 88%' },
         })
@@ -129,256 +189,244 @@ export function Landing() {
         </div>
       </section>
 
-      {/* how it works */}
-      <section className="mx-auto max-w-5xl px-6 py-28">
-        <h2 className="reveal text-center text-3xl font-semibold tracking-tight">
-          Import → Reconcile → Resolve
-        </h2>
-        <p className="reveal mx-auto mt-3 max-w-xl text-center text-text-2">
-          Three moves. No spreadsheets, no mystery, no silent drops.
-        </p>
-        <div className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-3">
-          {[
-            ['01', 'Import', 'Stream CSV/XLSX through validation and dedupe into canonical transactions — one atomic commit per file.'],
-            ['02', 'Reconcile', 'A pure, deterministic engine matches records through seven explainable stages.'],
-            ['03', 'Resolve', 'Divergences become typed exceptions with lifecycle, notes, and governed resolution.'],
-          ].map(([n, t, d]) => (
-            <div key={n} className="reveal rounded-[10px] border border-border bg-surface-1 p-6">
-              <p className="font-mono text-xs text-matched">{n}</p>
-              <h3 className="mt-2 font-semibold">{t}</h3>
-              <p className="mt-2 text-[13px] leading-relaxed text-text-2">{d}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* the whole job — upload to sealed period */}
-      <section className="mx-auto max-w-6xl px-6 pb-28">
-        <h2 className="reveal text-center text-3xl font-semibold tracking-tight">
-          From raw files to a sealed period
-        </h2>
-        <p className="reveal mx-auto mt-3 max-w-xl text-center text-text-2">
-          The whole job in one loop — configure, ingest, reconcile, triage,
-          close. Nothing falls through the cracks.
-        </p>
-        <div className="mt-12 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-          {[
-            ['Configure', 'Mapping, aliases & fee rules — versioned per provider'],
-            ['Import', 'CSV/XLSX → validated, deduped, canonical transactions'],
-            ['Reconcile', 'Deterministic engine — same inputs, identical outcomes'],
-            ['Explain', 'Every match carries expected-vs-observed evidence'],
-            ['Triage', 'Exceptions get owners, notes & governed resolutions'],
-            ['Close', 'Periods seal with a frozen summary snapshot'],
-          ].map(([t, d], i) => (
-            <div
-              key={t}
-              className="stage-row relative rounded-[10px] border border-border bg-surface-1 p-4"
-            >
-              <p className="font-mono text-[10px] uppercase tracking-widest text-text-3">
-                step {i + 1}
-              </p>
-              <h3 className="mt-1.5 text-sm font-semibold text-matched">{t}</h3>
-              <p className="mt-1.5 text-xs leading-relaxed text-text-2">{d}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* capabilities bento */}
-      <section className="mx-auto max-w-6xl px-6 pb-28">
-        <h2 className="reveal text-center text-3xl font-semibold tracking-tight">
-          Everything an ops team needs
-        </h2>
-        <p className="reveal mx-auto mt-3 max-w-xl text-center text-text-2">
-          Not a demo — a working system, end to end.
-        </p>
-        <div className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-6">
-          {/* hero card */}
-          <div className="reveal grain convergence-wash relative overflow-hidden rounded-[10px] border border-border bg-surface-1 p-6 md:col-span-4">
-            <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
-              <div className="flex-1">
-                <h3 className="font-semibold">A matching engine you can trust</h3>
-                <p className="mt-2 text-[13px] leading-relaxed text-text-2">
-                  Seven explainable stages — duplicates → reference → alias →
-                  1:N → N:1 → fallback → classification. Sorted iteration,
-                  injected clock, integer minor units: identical inputs always
-                  produce identical outcomes.
-                </p>
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  {['exact', 'fee-adjusted', 'group', 'potential', 'mismatch'].map(
-                    (o) => (
-                      <span
-                        key={o}
-                        className="rounded border border-border-strong bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-text-2"
-                      >
-                        {o}
-                      </span>
-                    ),
-                  )}
-                </div>
-              </div>
-              {/* mini convergence diagram */}
-              <svg viewBox="0 0 160 90" className="w-44 shrink-0" aria-hidden>
-                {[
-                  [14, 14, 108, 14],
-                  [14, 45, 108, 45],
-                  [14, 76, 108, 45],
-                ].map(([x1, y1, x2, y2], i) => (
-                  <path
-                    key={i}
-                    d={`M ${x1} ${y1} C ${(x1 + x2) / 2} ${y1}, ${(x1 + x2) / 2} ${y2}, ${x2} ${y2}`}
-                    fill="none"
-                    stroke="var(--matched)"
-                    strokeWidth="1.4"
-                    opacity="0.8"
-                  />
-                ))}
-                {[14, 45, 76].map((y) => (
-                  <circle key={y} cx="14" cy={y} r="3.5" fill="var(--internal)" />
-                ))}
-                {[14, 45].map((y) => (
-                  <circle key={y} cx="108" cy={y} r="3.5" fill="var(--provider)" />
-                ))}
-                <circle cx="122" cy="76" r="3.5" fill="var(--warn)" opacity="0.6" />
-              </svg>
-            </div>
-          </div>
-
-          <div className="reveal rounded-[10px] border border-border bg-surface-1 p-5 md:col-span-2">
-            <h3 className="text-sm font-semibold">Fee-aware matching</h3>
-            <div className="mt-3 space-y-1 font-mono text-xs">
-              <p className="text-text-2">gross <span className="float-right">₦25,000.00</span></p>
-              <p className="text-text-2">fee <span className="float-right text-warn">−₦50.00</span></p>
-              <p className="border-t border-border pt-1 text-text-1">net <span className="float-right text-matched">₦24,950.00</span></p>
-            </div>
-            <p className="mt-3 text-xs text-text-3">
-              Provider fees are declared rules — gaps get explained, not flagged.
-            </p>
-          </div>
-
-          <div className="reveal rounded-[10px] border border-border bg-surface-1 p-5 md:col-span-2">
-            <h3 className="text-sm font-semibold">Group settlements</h3>
-            <div className="mt-3 flex gap-1.5">
-              <span className="rounded border border-internal/40 bg-internal/10 px-2 py-0.5 font-mono text-[10px] text-internal">1:N legs</span>
-              <span className="rounded border border-provider/40 bg-provider/10 px-2 py-0.5 font-mono text-[10px] text-provider">N:1 bulk</span>
-            </div>
-            <p className="mt-3 text-xs text-text-3">
-              Bounded subset-sum finds settlement legs; oversized groups go to
-              humans, not combinatorial search.
-            </p>
-          </div>
-
-          <div className="reveal rounded-[10px] border border-border bg-surface-1 p-5 md:col-span-2">
-            <h3 className="text-sm font-semibold">Exception lifecycle</h3>
-            <div className="mt-3 flex flex-wrap items-center gap-1 font-mono text-[10px] text-text-2">
-              <span className="text-warn">open</span>→
-              <span className="text-internal">investigating</span>→
-              <span className="text-matched">resolved</span>
-              <span className="text-text-3">/ accepted / escalated</span>
-            </div>
-            <p className="mt-3 text-xs text-text-3">
-              Assignment, notes, resolutions — every transition in append-only
-              history.
-            </p>
-          </div>
-
-          <div className="reveal rounded-[10px] border border-border bg-surface-1 p-5 md:col-span-2">
-            <h3 className="text-sm font-semibold">Governed period close</h3>
-            <p className="mt-3 text-xs leading-relaxed text-text-3">
-              A period only seals when runs are terminal and exceptions are
-              cleared — or accepted on the record. Reopening needs a reason and
-              a role.
-            </p>
-          </div>
-
-          <div className="reveal rounded-[10px] border border-border bg-surface-1 p-5 md:col-span-2">
-            <h3 className="text-sm font-semibold">Idempotent &amp; replayable</h3>
-            <p className="mt-3 text-xs leading-relaxed text-text-3">
-              File-hash dedupe, idempotency keys, atomic job claiming — retries
-              never double-count. Reruns mint new runs; originals stay frozen.
-            </p>
-          </div>
-
-          <div className="reveal rounded-[10px] border border-border bg-surface-1 p-5 md:col-span-3">
-            <h3 className="text-sm font-semibold">Multi-tenant by construction</h3>
-            <p className="mt-3 text-xs leading-relaxed text-text-3">
-              Every query is org-scoped — cross-org reads are 404s, not leaks.
-              Four RBAC roles, rotating refresh sessions, deactivated users
-              locked out instantly.
-            </p>
-          </div>
-
-          <div className="reveal rounded-[10px] border border-border bg-surface-1 p-5 md:col-span-3">
-            <h3 className="text-sm font-semibold">Auditable to the row</h3>
-            <p className="mt-3 text-xs leading-relaxed text-text-3">
-              Rejected rows kept with codes + original payloads; every mutation
-              in the append-only audit log; Prometheus metrics + OpenAPI spec
-              for the whole surface.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* engine stages */}
-      <section className="border-y border-border bg-bg-1 py-28">
-        <div className="mx-auto max-w-3xl px-6">
-          <h2 className="reveal text-center text-3xl font-semibold tracking-tight">
-            The engine, in stages
-          </h2>
-          <p className="reveal mx-auto mt-3 max-w-lg text-center text-text-2">
-            Cheapest certainty first, human judgment last — every stage explains
-            itself.
-          </p>
-          <div className="mt-12 space-y-3">
-            {STAGES.map(([n, t, d]) => (
-              <div
-                key={n}
-                className="stage-row flex gap-5 rounded-[10px] border border-border bg-surface-1 p-5"
-              >
-                <span className="font-mono text-sm text-matched">{n}</span>
-                <div>
-                  <h3 className="text-sm font-semibold">{t}</h3>
-                  <p className="mt-1 text-[13px] text-text-2">{d}</p>
-                </div>
-              </div>
+      {/* 01 — the loop: stepper, not cards */}
+      <section className="mx-auto max-w-6xl px-6 py-28">
+        <SectionHead
+          n="01"
+          eyebrow="the loop"
+          title="From raw files to a sealed period"
+          sub="The whole job in one pass — configure, ingest, reconcile, triage, close. Nothing falls through the cracks."
+        />
+        <div className="relative mt-14">
+          <div
+            aria-hidden
+            className="absolute left-[18px] right-[18px] top-[17px] hidden h-px bg-gradient-to-r from-internal/50 via-border to-matched/50 lg:block"
+          />
+          <ol className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:grid-cols-6">
+            {STEPS.map(([t, d], i) => (
+              <li key={t} className="reveal relative">
+                <span className="relative z-10 flex size-9 items-center justify-center rounded-full border border-border-strong bg-bg-0 font-mono text-xs text-matched">
+                  {i + 1}
+                </span>
+                <h3 className="mt-4 text-sm font-semibold">{t}</h3>
+                <p className="mt-1.5 text-xs leading-relaxed text-text-2">{d}</p>
+              </li>
             ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* 02 — capabilities: bento on a band */}
+      <section className="border-y border-border bg-bg-1 py-28">
+        <div className="mx-auto max-w-6xl px-6">
+          <SectionHead
+            n="02"
+            eyebrow="capabilities"
+            title="Everything an ops team needs"
+            sub="Not a demo — a working system, end to end."
+          />
+          <div className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-6">
+            {/* hero card */}
+            <div className="reveal grain convergence-wash relative overflow-hidden rounded-[10px] border border-border bg-surface-1 p-6 md:col-span-4">
+              <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
+                <div className="flex-1">
+                  <h3 className="font-semibold">A matching engine you can trust</h3>
+                  <p className="mt-2 text-[13px] leading-relaxed text-text-2">
+                    Seven explainable stages — duplicates → reference → alias →
+                    1:N → N:1 → fallback → classification. Sorted iteration,
+                    injected clock, integer minor units: identical inputs always
+                    produce identical outcomes.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {['exact', 'fee-adjusted', 'group', 'potential', 'mismatch'].map(
+                      (o) => (
+                        <span
+                          key={o}
+                          className="rounded border border-border-strong bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-text-2"
+                        >
+                          {o}
+                        </span>
+                      ),
+                    )}
+                  </div>
+                </div>
+                {/* mini convergence diagram */}
+                <svg viewBox="0 0 160 90" className="w-44 shrink-0" aria-hidden>
+                  {[
+                    [14, 14, 108, 14],
+                    [14, 45, 108, 45],
+                    [14, 76, 108, 45],
+                  ].map(([x1, y1, x2, y2], i) => (
+                    <path
+                      key={i}
+                      d={`M ${x1} ${y1} C ${(x1 + x2) / 2} ${y1}, ${(x1 + x2) / 2} ${y2}, ${x2} ${y2}`}
+                      fill="none"
+                      stroke="var(--matched)"
+                      strokeWidth="1.4"
+                      opacity="0.8"
+                    />
+                  ))}
+                  {[14, 45, 76].map((y) => (
+                    <circle key={y} cx="14" cy={y} r="3.5" fill="var(--internal)" />
+                  ))}
+                  {[14, 45].map((y) => (
+                    <circle key={y} cx="108" cy={y} r="3.5" fill="var(--provider)" />
+                  ))}
+                  <circle cx="122" cy="76" r="3.5" fill="var(--warn)" opacity="0.6" />
+                </svg>
+              </div>
+            </div>
+
+            <div className="reveal rounded-[10px] border border-border bg-surface-1 p-5 md:col-span-2">
+              <h3 className="text-sm font-semibold">Fee-aware matching</h3>
+              <div className="mt-3 space-y-1 font-mono text-xs">
+                <p className="text-text-2">gross <span className="float-right">₦25,000.00</span></p>
+                <p className="text-text-2">fee <span className="float-right text-warn">−₦50.00</span></p>
+                <p className="border-t border-border pt-1 text-text-1">net <span className="float-right text-matched">₦24,950.00</span></p>
+              </div>
+              <p className="mt-3 text-xs text-text-3">
+                Provider fees are declared rules — gaps get explained, not flagged.
+              </p>
+            </div>
+
+            <div className="reveal rounded-[10px] border border-border bg-surface-1 p-5 md:col-span-2">
+              <h3 className="text-sm font-semibold">Group settlements</h3>
+              <div className="mt-3 flex gap-1.5">
+                <span className="rounded border border-internal/40 bg-internal/10 px-2 py-0.5 font-mono text-[10px] text-internal">1:N legs</span>
+                <span className="rounded border border-provider/40 bg-provider/10 px-2 py-0.5 font-mono text-[10px] text-provider">N:1 bulk</span>
+              </div>
+              <p className="mt-3 text-xs text-text-3">
+                Bounded subset-sum finds settlement legs; oversized groups go to
+                humans, not combinatorial search.
+              </p>
+            </div>
+
+            <div className="reveal rounded-[10px] border border-border bg-surface-1 p-5 md:col-span-2">
+              <h3 className="text-sm font-semibold">Exception lifecycle</h3>
+              <div className="mt-3 flex flex-wrap items-center gap-1 font-mono text-[10px] text-text-2">
+                <span className="text-warn">open</span>→
+                <span className="text-internal">investigating</span>→
+                <span className="text-matched">resolved</span>
+                <span className="text-text-3">/ accepted / escalated</span>
+              </div>
+              <p className="mt-3 text-xs text-text-3">
+                Assignment, notes, resolutions — every transition in append-only
+                history.
+              </p>
+            </div>
+
+            <div className="reveal rounded-[10px] border border-border bg-surface-1 p-5 md:col-span-2">
+              <h3 className="text-sm font-semibold">Governed period close</h3>
+              <p className="mt-3 text-xs leading-relaxed text-text-3">
+                A period only seals when runs are terminal and exceptions are
+                cleared — or accepted on the record. Reopening needs a reason and
+                a role.
+              </p>
+            </div>
+
+            <div className="reveal rounded-[10px] border border-border bg-surface-1 p-5 md:col-span-2">
+              <h3 className="text-sm font-semibold">Idempotent &amp; replayable</h3>
+              <p className="mt-3 text-xs leading-relaxed text-text-3">
+                File-hash dedupe, idempotency keys, atomic job claiming — retries
+                never double-count. Reruns mint new runs; originals stay frozen.
+              </p>
+            </div>
+
+            <div className="reveal rounded-[10px] border border-border bg-surface-1 p-5 md:col-span-3">
+              <h3 className="text-sm font-semibold">Multi-tenant by construction</h3>
+              <p className="mt-3 text-xs leading-relaxed text-text-3">
+                Every query is org-scoped — cross-org reads are 404s, not leaks.
+                Four RBAC roles, rotating refresh sessions, deactivated users
+                locked out instantly.
+              </p>
+            </div>
+
+            <div className="reveal rounded-[10px] border border-border bg-surface-1 p-5 md:col-span-3">
+              <h3 className="text-sm font-semibold">Auditable to the row</h3>
+              <p className="mt-3 text-xs leading-relaxed text-text-3">
+                Rejected rows kept with codes + original payloads; every mutation
+                in the append-only audit log; Prometheus metrics + OpenAPI spec
+                for the whole surface.
+              </p>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* explainability */}
+      {/* 03 — engine: vertical rail timeline */}
+      <section className="mx-auto max-w-3xl px-6 py-28">
+        <SectionHead
+          n="03"
+          eyebrow="the engine"
+          title="Seven stages, cheapest certainty first"
+          sub="Each stage either explains a record or passes it down the line — human judgment is the last resort, not the first."
+        />
+        <div className="relative mx-auto mt-14 max-w-xl">
+          <div
+            aria-hidden
+            className="absolute bottom-3 left-[15px] top-3 w-px bg-gradient-to-b from-internal/60 via-border to-matched/60"
+          />
+          <ol className="space-y-9">
+            {STAGES.map(([n, t, d]) => (
+              <li key={n} className="rail-item relative pl-14">
+                <span className="absolute left-0 top-0 flex size-8 items-center justify-center rounded-full border border-border-strong bg-bg-0 font-mono text-[11px] text-matched">
+                  {n}
+                </span>
+                <h3 className="text-sm font-semibold">{t}</h3>
+                <p className="mt-1 text-[13px] leading-relaxed text-text-2">{d}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* 04 — proof: terminal-style evidence card */}
+      <section className="border-y border-border bg-bg-1 py-28">
+        <div className="mx-auto max-w-5xl px-6">
+          <div className="grid items-center gap-10 md:grid-cols-2">
+            <div className="reveal">
+              <p className="font-mono text-[11px] uppercase tracking-[0.25em]">
+                <span className="text-matched">04</span>
+                <span className="text-text-3"> / proof</span>
+              </p>
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight">
+                Every match ships its proof
+              </h2>
+              <p className="mt-4 text-text-2">
+                The engine never just says "matched" — it persists a structured
+                evidence table: which rule fired, which fields were checked,
+                expected vs observed, stage by stage. Audit without reading
+                source code.
+              </p>
+            </div>
+            <div className="reveal overflow-hidden rounded-[10px] border border-border bg-[#070a10] font-mono text-xs shadow-[0_20px_60px_-20px_rgba(0,0,0,0.6)]">
+              <div className="flex items-center gap-1.5 border-b border-border px-4 py-2.5">
+                <span className="size-2.5 rounded-full bg-danger/60" />
+                <span className="size-2.5 rounded-full bg-warn/60" />
+                <span className="size-2.5 rounded-full bg-matched/60" />
+                <span className="ml-3 text-[10px] text-text-3">match · RUN-000001</span>
+              </div>
+              <pre className="space-y-2.5 p-5">
+                <div className="flex justify-between"><span className="text-text-2">rule</span><span className="text-matched">FEE_RULE:v3</span></div>
+                <div className="flex justify-between"><span className="text-text-2">reference</span><span>TXN-FEE-001</span></div>
+                <div className="flex justify-between"><span className="text-internal">expected net</span><span className="font-mono">2,495,000</span></div>
+                <div className="flex justify-between"><span className="text-provider">observed</span><span className="font-mono">2,495,000</span></div>
+                <div className="flex justify-between"><span className="text-text-2">fee explained</span><span className="text-matched">✓ ₦50 flat</span></div>
+                <div className="mt-2 flex justify-between border-t border-border pt-2.5"><span className="text-text-2">outcome</span><span className="text-matched">fee_adjusted_match</span></div>
+              </pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 05 — reliability: icon grid */}
       <section className="mx-auto max-w-5xl px-6 py-28">
-        <div className="grid items-center gap-10 md:grid-cols-2">
-          <div className="reveal">
-            <h2 className="text-3xl font-semibold tracking-tight">
-              Every match ships its proof
-            </h2>
-            <p className="mt-4 text-text-2">
-              The engine never just says "matched" — it persists a structured
-              evidence table: which rule fired, which fields were checked,
-              expected vs observed, stage by stage. Audit without reading
-              source code.
-            </p>
-          </div>
-          <div className="reveal rounded-[10px] border border-border bg-surface-1 p-5 font-mono text-xs">
-            <p className="text-text-3">// match evidence</p>
-            <pre className="mt-3 space-y-1.5">
-              <div className="flex justify-between"><span className="text-text-2">rule</span><span className="text-matched">FEE_RULE:v3</span></div>
-              <div className="flex justify-between"><span className="text-text-2">reference</span><span>TXN-FEE-001</span></div>
-              <div className="flex justify-between"><span className="text-internal">expected net</span><span className="font-mono">2,495,000</span></div>
-              <div className="flex justify-between"><span className="text-provider">observed</span><span className="font-mono">2,495,000</span></div>
-              <div className="flex justify-between"><span className="text-text-2">fee explained</span><span className="text-matched">✓ ₦50 flat</span></div>
-              <div className="flex justify-between"><span className="text-text-2">outcome</span><span className="text-matched">fee_adjusted_match</span></div>
-            </pre>
-          </div>
-        </div>
-      </section>
-
-      {/* reliability grid */}
-      <section className="mx-auto max-w-5xl px-6 pb-28">
-        <h2 className="reveal text-center text-3xl font-semibold tracking-tight">
-          Built for the days things go wrong
-        </h2>
+        <SectionHead
+          n="05"
+          eyebrow="reliability"
+          title="Built for the days things go wrong"
+          sub="Retries, crashes, replays — the failure modes are the design."
+        />
         <div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {RELIABILITY.map(([Icon, t, d]) => (
             <div key={t as string} className="reveal rounded-[10px] border border-border bg-surface-1 p-5">
@@ -390,81 +438,66 @@ export function Landing() {
         </div>
       </section>
 
-      {/* use cases — who it's for */}
-      <section className="mx-auto max-w-6xl px-6 pb-28">
-        <h2 className="reveal text-center text-3xl font-semibold tracking-tight">
-          Built for the teams who live in this problem
-        </h2>
-        <p className="reveal mx-auto mt-3 max-w-xl text-center text-text-2">
-          Same engine, different jobs — pick yours.
-        </p>
-        <div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            {
-              who: 'Fintech ops teams',
-              pain: 'Daily PSP settlement files vs spreadsheets',
-              gets: 'Upload → run → a typed exception queue instead of manual diffing. What took hours takes minutes.',
-            },
-            {
-              who: 'Finance managers',
-              pain: 'Period close that nobody can fully sign off',
-              gets: 'Governed close: seal only when clean, or accept exceptions on record — with a frozen summary snapshot.',
-            },
-            {
-              who: 'Platform engineers',
-              pain: 'Reconciliation logic rotting inside business apps',
-              gets: 'A deterministic engine behind a versioned API — idempotent jobs, replayable runs, OpenAPI-first.',
-            },
-            {
-              who: 'Audit & compliance',
-              pain: 'Decisions nobody can explain six months later',
-              gets: 'Every match ships expected-vs-observed evidence; every action lands in append-only history.',
-            },
-          ].map(({ who, pain, gets }) => (
-            <div
-              key={who}
-              className="reveal rounded-[10px] border border-border bg-surface-1 p-5"
-            >
-              <p className="font-mono text-[10px] uppercase tracking-widest text-matched">
-                {who}
-              </p>
-              <p className="mt-3 text-sm font-medium text-text-1">“{pain}”</p>
-              <p className="mt-3 border-t border-border pt-3 text-xs leading-relaxed text-text-2">
-                {gets}
-              </p>
-            </div>
-          ))}
-        </div>
-
-        {/* a concrete morning */}
-        <div className="reveal mt-10 rounded-[10px] border border-border bg-surface-1 p-6">
-          <p className="font-mono text-[10px] uppercase tracking-widest text-text-3">
-            a real morning
-          </p>
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-0">
-            {[
-              ['09:00', 'Provider CSV uploaded — 50 rows parsed, 1 duplicate parked'],
-              ['09:02', 'Run completes — 46 matched, 7 typed exceptions'],
-              ['09:30', 'Queue triaged — fee gaps explained, 2 accepted, 1 escalated'],
-              ['Fri 17:00', 'Period sealed — summary snapshot frozen for audit'],
-            ].map(([time, text], i) => (
-              <div key={time} className="flex flex-1 items-center gap-3">
-                <div className="min-w-0">
-                  <p className="font-mono text-xs text-internal">{time}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-text-2">{text}</p>
-                </div>
-                {i < 3 && (
-                  <span className="hidden shrink-0 text-text-3 sm:block">→</span>
-                )}
+      {/* 06 — use cases: persona cards + a real morning */}
+      <section className="border-t border-border bg-bg-1 py-28">
+        <div className="mx-auto max-w-6xl px-6">
+          <SectionHead
+            n="06"
+            eyebrow="who it's for"
+            title="Built for the teams who live in this problem"
+            sub="Same engine, different jobs — pick yours."
+          />
+          <div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {USE_CASES.map(({ who, pain, gets, accent }) => (
+              <div
+                key={who}
+                className="reveal rounded-[10px] border border-border border-l-2 bg-surface-1 p-5"
+                style={{ borderLeftColor: accent }}
+              >
+                <p className="font-mono text-[10px] uppercase tracking-widest" style={{ color: accent }}>
+                  {who}
+                </p>
+                <p className="mt-3 text-sm font-medium text-text-1">“{pain}”</p>
+                <p className="mt-3 border-t border-border pt-3 text-xs leading-relaxed text-text-2">
+                  {gets}
+                </p>
               </div>
             ))}
+          </div>
+
+          {/* a concrete morning */}
+          <div className="reveal mt-10 rounded-[10px] border border-border bg-surface-1 p-6">
+            <p className="font-mono text-[10px] uppercase tracking-widest text-text-3">
+              a real morning
+            </p>
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-0">
+              {[
+                ['09:00', 'Provider CSV uploaded — 50 rows parsed, 1 duplicate parked'],
+                ['09:02', 'Run completes — 46 matched, 7 typed exceptions'],
+                ['09:30', 'Queue triaged — fee gaps explained, 2 accepted, 1 escalated'],
+                ['Fri 17:00', 'Period sealed — summary snapshot frozen for audit'],
+              ].map(([time, text], i) => (
+                <div key={time} className="flex flex-1 items-center gap-3">
+                  <div className="min-w-0">
+                    <p className="font-mono text-xs text-internal">{time}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-text-2">{text}</p>
+                  </div>
+                  {i < 3 && (
+                    <span className="hidden shrink-0 text-text-3 sm:block">→</span>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
 
       {/* CTA */}
       <section className="grain convergence-wash border-t border-border py-24 text-center">
-        <h2 className="reveal text-3xl font-semibold tracking-tight">
+        <p className="reveal font-mono text-[11px] uppercase tracking-[0.25em] text-text-3">
+          07 / run it yourself
+        </p>
+        <h2 className="reveal mt-3 text-3xl font-semibold tracking-tight">
           See the engine run on real data
         </h2>
         <div className="reveal mt-6 flex justify-center gap-3">
