@@ -36,7 +36,7 @@ export function Login() {
       {/* brand panel */}
       <div className="grain convergence-wash relative hidden flex-1 flex-col justify-between p-12 lg:flex">
         <div className="flex items-center gap-2.5">
-          <span className="brand-gradient inline-block size-7 rounded-md" />
+          <img src="/favicon.svg" alt="SettleFlow" className="size-7" />
           <span className="text-lg font-semibold tracking-tight">SettleFlow</span>
         </div>
         <div>
@@ -72,7 +72,7 @@ export function Login() {
         >
           <style>{`@keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }`}</style>
           <div className="lg:hidden">
-            <span className="brand-gradient inline-block size-8 rounded-md" />
+            <img src="/favicon.svg" alt="SettleFlow" className="size-8" />
           </div>
           <div>
             <h2 className="text-xl font-semibold">Sign in</h2>

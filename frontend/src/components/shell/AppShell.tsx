@@ -88,7 +88,7 @@ export function AppShell() {
         )}
       >
         <div className="flex h-14 items-center gap-2.5 border-b border-border px-4">
-          <span className="brand-gradient inline-block size-6 shrink-0 rounded-md" />
+          <img src="/favicon.svg" alt="SettleFlow" className="size-6 shrink-0" />
           {!collapsed && (
             <span className="font-semibold tracking-tight">SettleFlow</span>
           )}

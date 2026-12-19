@@ -71,7 +71,7 @@ export function Landing() {
       {/* nav */}
       <nav className="fixed top-0 z-40 flex w-full items-center justify-between border-b border-border/50 bg-bg-0/70 px-6 py-3 backdrop-blur-md lg:px-10">
         <div className="flex items-center gap-2.5">
-          <span className="brand-gradient inline-block size-6 rounded-md" />
+          <img src="/favicon.svg" alt="SettleFlow" className="size-6" />
           <span className="font-semibold tracking-tight">SettleFlow</span>
         </div>
         <div className="flex items-center gap-3">
