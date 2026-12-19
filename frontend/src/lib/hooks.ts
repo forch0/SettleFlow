@@ -2,6 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, qs } from './api'
 import type {
+  AuditLog,
   ExceptionEvent,
   ExceptionNote,
   Import,
@@ -243,8 +244,7 @@ export function useTeam() {
 export function useAuditLog() {
   return useQuery({
     queryKey: ['audit'],
-    queryFn: () =>
-      api<Page<{ id: string; action: string; actor_id?: string; entity_type?: string; entity_id?: string; created_at: string; detail?: Record<string, unknown> }>>('/audit-logs'),
+    queryFn: () => api<Page<AuditLog>>('/audit-logs'),
     select: (p) => p.items,
   })
 }

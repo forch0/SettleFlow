@@ -15,25 +15,27 @@ export function Reports() {
   if (overview.isLoading) return <Skeleton className="h-96" />
   const o = overview.data
 
-  const outcomes = Object.entries(o?.exceptions_by_status ?? {})
+  const severities = Object.entries(o?.open_exceptions_by_severity ?? {})
+  const states = Object.entries(o?.internal_settlement_states ?? {})
+  const runsByStatus = Object.entries(o?.runs ?? {})
 
   return (
     <div>
       <PageHeader title="Reports" description="Org-level rollups" />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="p-5">
-          <h3 className="mb-3 text-sm font-semibold">Exceptions by status</h3>
-          {outcomes.length === 0 && (
+          <h3 className="mb-3 text-sm font-semibold">Settlement states (internal)</h3>
+          {states.length === 0 && (
             <p className="text-[13px] text-text-3">Nothing to report yet.</p>
           )}
           <div className="space-y-2">
-            {outcomes.map(([k, v]) => (
+            {states.map(([k, v]) => (
               <div key={k} className="flex items-center gap-3">
                 <span className="w-28 text-xs text-text-2">{k.replaceAll('_', ' ')}</span>
                 <div className="h-2 flex-1 rounded-full bg-surface-3">
                   <div
                     className="h-2 rounded-full bg-matched transition-all duration-500"
-                    style={{ width: `${Math.min(100, (v / Math.max(...outcomes.map(([, n]) => n), 1)) * 100)}%` }}
+                    style={{ width: `${Math.min(100, (v / Math.max(...states.map(([, n]) => n), 1)) * 100)}%` }}
                   />
                 </div>
                 <span className="w-10 text-right font-mono text-xs">{v}</span>
@@ -42,16 +44,19 @@ export function Reports() {
           </div>
         </Card>
         <Card className="p-5">
-          <h3 className="mb-3 text-sm font-semibold">Exceptions by severity</h3>
+          <h3 className="mb-3 text-sm font-semibold">Open exceptions by severity</h3>
+          {severities.length === 0 && (
+            <p className="text-[13px] text-text-3">Queue is clear.</p>
+          )}
           <div className="space-y-2">
-            {Object.entries(o?.exceptions_by_severity ?? {}).map(([k, v]) => (
+            {severities.map(([k, v]) => (
               <div key={k} className="flex items-center gap-3">
                 <span className="w-28 text-xs text-text-2">{k}</span>
                 <div className="h-2 flex-1 rounded-full bg-surface-3">
                   <div
                     className="h-2 rounded-full transition-all duration-500"
                     style={{
-                      width: `${Math.min(100, (v / Math.max(...Object.values(o?.exceptions_by_severity ?? { a: 1 }), 1)) * 100)}%`,
+                      width: `${Math.min(100, (v / Math.max(...severities.map(([, n]) => n), 1)) * 100)}%`,
                       background: k === 'high' || k === 'critical' ? 'var(--danger)' : 'var(--warn)',
                     }}
                   />
@@ -64,7 +69,7 @@ export function Reports() {
         <Card className="p-5">
           <h3 className="mb-3 text-sm font-semibold">Runs by status</h3>
           <div className="space-y-2">
-            {Object.entries(o?.runs_by_status ?? {}).map(([k, v]) => (
+            {runsByStatus.map(([k, v]) => (
               <div key={k} className="flex items-center justify-between border-b border-border pb-1.5 last:border-0">
                 <span className="text-xs text-text-2">{k}</span>
                 <span className="font-mono text-xs">{v}</span>
@@ -85,7 +90,7 @@ export function Team() {
   const qc = useQueryClient()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [role, setRole] = useState('viewer')
+  const [role, setRole] = useState('analyst')
 
   const invite = async () => {
     await api('/users', { method: 'POST', body: { email, password, role } })
@@ -123,9 +128,10 @@ export function Team() {
             onChange={(e) => setRole(e.target.value)}
             className="h-9 rounded-md border border-border bg-surface-2 px-3 text-sm outline-none"
           >
-            <option value="viewer">Viewer</option>
-            <option value="operator">Operator</option>
-            <option value="admin">Admin</option>
+            <option value="analyst">Analyst</option>
+            <option value="finance_manager">Finance manager</option>
+            <option value="auditor">Auditor</option>
+            <option value="administrator">Administrator</option>
           </select>
         </div>
         <button
@@ -160,16 +166,18 @@ export function Audit() {
         <EmptyState title="No audit events" />
       )}
       {audit.data && audit.data.length > 0 && (
-        <DataTable headers={['When', 'Action', 'Entity', 'Actor']}>
+        <DataTable headers={['When', 'Action', 'Resource', 'Actor']}>
           {audit.data.map((a) => (
             <Tr key={a.id}>
               <Td className="font-mono text-xs text-text-3">{formatDateTime(a.created_at)}</Td>
               <Td><Badge tone="neutral" className="font-mono">{a.action}</Badge></Td>
               <Td className="font-mono text-xs text-text-2">
-                {a.entity_type ? `${a.entity_type}:${String(a.entity_id).slice(0, 8)}` : '—'}
+                {a.resource_type
+                  ? `${a.resource_type}:${(a.resource_id ?? '').slice(0, 8)}`
+                  : '—'}
               </Td>
               <Td className="font-mono text-xs text-text-3">
-                {a.actor_id ? String(a.actor_id).slice(0, 8) : 'system'}
+                {a.user_id ? a.user_id.slice(0, 8) : 'system'}
               </Td>
             </Tr>
           ))}

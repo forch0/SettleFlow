@@ -57,7 +57,7 @@ export function MatchExplorer({ matches, internal, provider, onSelect }: Props) 
     const sortSide = (list: Transaction[]) =>
       [...list].sort((a, b) => {
         if (inMatch(a.id) !== inMatch(b.id)) return inMatch(a.id) ? -1 : 1
-        return a.reference.localeCompare(b.reference)
+        return a.external_reference.localeCompare(b.external_reference)
       })
     return { left: sortSide(internal), right: sortSide(provider) }
   }, [internal, provider, matches])
@@ -172,7 +172,7 @@ export function MatchExplorer({ matches, internal, provider, onSelect }: Props) 
                   fontSize={11}
                   fontFamily="var(--font-mono)"
                 >
-                  {t.reference}
+                  {t.external_reference}
                 </text>
               </g>
             )
@@ -192,7 +192,7 @@ export function MatchExplorer({ matches, internal, provider, onSelect }: Props) 
                   fontSize={11}
                   fontFamily="var(--font-mono)"
                 >
-                  {t.reference} · {formatMoney(t.amount_minor, t.currency)}
+                  {t.external_reference} · {formatMoney(t.amount_minor, t.currency)}
                 </text>
               </g>
             )

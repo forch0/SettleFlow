@@ -54,12 +54,15 @@ export interface Import {
   import_type: 'internal' | 'provider'
   status: string
   original_filename: string
-  total_rows: number
-  accepted_rows: number
-  duplicate_rows: number
-  error_rows: number
+  file_hash: string
+  file_size_bytes: number
+  total_records: number
+  accepted_records: number
+  rejected_records: number
+  duplicate_records: number
+  row_limit_hit: boolean
+  last_error?: string | null
   provider_id?: string | null
-  content_hash: string
   created_at: string
   completed_at?: string | null
 }
@@ -67,25 +70,28 @@ export interface Import {
 export interface ImportRowError {
   id: string
   row_number: number
-  field?: string | null
-  error_code?: string | null
-  message: string
-  raw_value?: string | null
+  error_code: string
+  error_message: string
+  original_data?: Record<string, unknown> | null
 }
 
 export interface Transaction {
   id: string
-  reference: string
+  source: string
+  external_reference: string
   normalized_reference: string
   amount_minor: number
   currency: string
+  fee_amount_minor?: number | null
+  net_amount_minor?: number | null
+  transaction_status: string
   transaction_date: string
-  status: string
-  canonical_type: string
+  settlement_date?: string | null
+  settlement_state: string
   provider_reference?: string | null
   settlement_batch_reference?: string | null
   is_duplicate: boolean
-  settlement_state?: string | null
+  row_number: number
 }
 
 export interface EvidenceCheck {
@@ -170,20 +176,19 @@ export interface ReconciliationException {
 
 export interface ExceptionEvent {
   id: string
-  seq: number
   event_type: string
   from_status?: string | null
   to_status?: string | null
-  actor_id?: string | null
-  payload?: Record<string, unknown>
+  actor_user_id?: string | null
+  detail?: string | null
   created_at: string
 }
 
 export interface ExceptionNote {
   id: string
-  seq: number
+  exception_id: string
+  author_user_id?: string | null
   body: string
-  author_id?: string | null
   created_at: string
 }
 
@@ -209,13 +214,23 @@ export interface Settlement {
 }
 
 export interface OverviewReport {
-  total_transactions: number
-  total_matched: number
-  match_rate: number
+  transactions_by_source: Record<string, number>
+  internal_settlement_states: Record<string, number>
   open_exceptions: number
-  exceptions_by_status: Record<string, number>
-  exceptions_by_severity: Record<string, number>
-  runs_total: number
-  runs_by_status: Record<string, number>
+  open_exceptions_by_severity: Record<string, number>
+  runs: Record<string, number>
+  imports_total: number
+  open_periods: number
   [key: string]: unknown
+}
+
+export interface AuditLog {
+  id: string
+  organization_id?: string | null
+  user_id?: string | null
+  action: string
+  resource_type?: string | null
+  resource_id?: string | null
+  details?: Record<string, unknown> | null
+  created_at: string
 }

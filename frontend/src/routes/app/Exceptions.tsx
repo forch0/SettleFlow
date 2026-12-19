@@ -24,9 +24,11 @@ import { formatDateTime, timeAgo } from '../../lib/format'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import { useQueryClient } from '@tanstack/react-query'
 
+// /transition accepts only investigating/escalated — resolved/accepted
+// go through /resolve with an outcome + explanation.
 const STATUS_ACTIONS: Record<string, string[]> = {
-  open: ['investigating', 'accepted', 'escalated'],
-  investigating: ['resolved', 'accepted', 'escalated'],
+  open: ['investigating', 'escalated'],
+  investigating: ['escalated'],
   escalated: ['investigating'],
 }
 
@@ -93,6 +95,7 @@ export function ExceptionWorkspace() {
   const { transition, addNote, resolve, assign } = useExceptionMutation(id)
   const [note, setNote] = useState('')
   const [resolveOpen, setResolveOpen] = useState(false)
+  const [outcome, setOutcome] = useState<'resolved' | 'accepted'>('resolved')
   const [category, setCategory] = useState('other')
   const [explanation, setExplanation] = useState('')
 
@@ -103,23 +106,27 @@ export function ExceptionWorkspace() {
 
   const timeline = [
     ...(events.data ?? []).map((ev) => ({
-      key: `e${ev.seq}`,
-      seq: ev.seq,
+      key: `e${ev.id}`,
       kind: 'event' as const,
       label:
         ev.event_type === 'status_change'
           ? `${ev.from_status ?? '?'} → ${ev.to_status}`
           : ev.event_type.replaceAll('_', ' '),
+      detail: ev.detail ?? undefined,
       at: ev.created_at,
     })),
     ...(notes.data ?? []).map((n) => ({
-      key: `n${n.seq}`,
-      seq: n.seq,
+      key: `n${n.id}`,
       kind: 'note' as const,
       label: n.body,
+      detail: undefined as string | undefined,
       at: n.created_at,
     })),
-  ].sort((a, b) => a.seq - b.seq)
+  ].sort(
+    (a, b) =>
+      new Date(a.at).getTime() - new Date(b.at).getTime() ||
+      (a.kind === 'event' ? -1 : 1),
+  )
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -167,13 +174,31 @@ export function ExceptionWorkspace() {
               disabled={transition.isPending}
               onClick={() => transition.mutate(s)}
             >
-              {s === 'resolved' ? 'Mark resolved' : `→ ${s.replaceAll('_', ' ')}`}
+              → {s.replaceAll('_', ' ')}
             </Button>
           ))}
-          {(e.status === 'open' || e.status === 'investigating' || e.status === 'escalated') && (
-            <Button size="sm" onClick={() => setResolveOpen(true)}>
-              Resolve…
-            </Button>
+          {e.status !== 'resolved' && e.status !== 'accepted' && (
+            <>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setOutcome('resolved')
+                  setResolveOpen(true)
+                }}
+              >
+                Resolve…
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setOutcome('accepted')
+                  setResolveOpen(true)
+                }}
+              >
+                Accept…
+              </Button>
+            </>
           )}
           <div className="ml-auto flex items-center gap-2">
             <Select
@@ -218,6 +243,9 @@ export function ExceptionWorkspace() {
                   {t.kind === 'note' ? 'Note' : ''}{' '}
                   <span className={t.kind === 'event' ? 'font-mono' : ''}>{t.label}</span>
                 </p>
+                {t.detail && (
+                  <p className="text-xs text-text-3">{t.detail}</p>
+                )}
                 <p className="text-xs text-text-3">{timeAgo(t.at)}</p>
               </div>
             </div>
@@ -253,7 +281,11 @@ export function ExceptionWorkspace() {
       </Card>
 
       {/* resolve modal */}
-      <Modal open={resolveOpen} onClose={() => setResolveOpen(false)} title="Resolve exception">
+      <Modal
+        open={resolveOpen}
+        onClose={() => setResolveOpen(false)}
+        title={outcome === 'resolved' ? 'Resolve exception' : 'Accept exception'}
+      >
         <div className="space-y-4">
           <div>
             <Label>Category</Label>
@@ -277,13 +309,13 @@ export function ExceptionWorkspace() {
               disabled={!explanation.trim() || resolve.isPending}
               onClick={() => {
                 resolve.mutate(
-                  { outcome: 'resolved', category, explanation: explanation.trim() },
+                  { outcome, category, explanation: explanation.trim() },
                   { onSuccess: () => setResolveOpen(false) },
                 )
                 qc.invalidateQueries({ queryKey: ['exceptions'] })
               }}
             >
-              Resolve
+              {outcome === 'resolved' ? 'Resolve' : 'Accept'}
             </Button>
           </div>
         </div>

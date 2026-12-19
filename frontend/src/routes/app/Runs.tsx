@@ -138,7 +138,7 @@ function MatchTable({
             <Td className="font-mono text-xs">{m.match_type.replaceAll('_', ' ')}</Td>
             <Td className="max-w-56 truncate font-mono text-xs text-text-2">
               {m.items
-                .map((i) => txnById.get(i.transaction_id)?.reference ?? '?')
+                .map((i) => txnById.get(i.transaction_id)?.external_reference ?? '?')
                 .join(' ↔ ')}
             </Td>
             <Td>
@@ -312,7 +312,7 @@ export function RunDetail() {
                     }
                   >
                     <span className="font-mono text-xs">
-                      {t?.reference ?? i.transaction_id}
+                      {t?.external_reference ?? i.transaction_id}
                     </span>
                     <MoneyValue minor={t?.amount_minor} currency={t?.currency} />
                   </div>

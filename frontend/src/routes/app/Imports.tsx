@@ -69,11 +69,11 @@ export function ImportsList() {
               </Td>
               <Td className="text-text-2">{i.original_filename}</Td>
               <Td className="font-mono text-xs tabular-nums">
-                <span className="text-matched">{i.accepted_rows}</span>
+                <span className="text-matched">{i.accepted_records}</span>
                 <span className="text-text-3"> / </span>
-                <span className="text-provider">{i.duplicate_rows}</span>
+                <span className="text-provider">{i.duplicate_records}</span>
                 <span className="text-text-3"> / </span>
-                <span className="text-danger">{i.error_rows}</span>
+                <span className="text-danger">{i.rejected_records}</span>
               </Td>
               <Td><StatusPill status={i.status} /></Td>
               <Td className="text-xs text-text-3">{formatDateTime(i.created_at)}</Td>
@@ -230,10 +230,10 @@ export function ImportDetail() {
       />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[
-          ['Total rows', d.total_rows],
-          ['Accepted', d.accepted_rows],
-          ['Duplicates', d.duplicate_rows],
-          ['Row errors', d.error_rows],
+          ['Total rows', d.total_records],
+          ['Accepted', d.accepted_records],
+          ['Duplicates', d.duplicate_records],
+          ['Row errors', d.rejected_records],
         ].map(([label, v]) => (
           <Card key={label} className="p-4">
             <p className="text-xs uppercase tracking-wider text-text-3">{label}</p>
@@ -247,15 +247,14 @@ export function ImportDetail() {
         <p className="text-[13px] text-text-3">Every row parsed cleanly.</p>
       )}
       {errors.data && errors.data.length > 0 && (
-        <DataTable headers={['Row', 'Field', 'Code', 'Message', 'Raw value']}>
+        <DataTable headers={['Row', 'Code', 'Message', 'Original data']}>
           {errors.data.map((e) => (
             <Tr key={e.id}>
               <Td className="font-mono text-xs">{e.row_number}</Td>
-              <Td className="font-mono text-xs text-text-2">{e.field ?? '—'}</Td>
-              <Td><Badge tone="danger">{e.error_code ?? 'error'}</Badge></Td>
-              <Td className="text-xs">{e.message}</Td>
+              <Td><Badge tone="danger">{e.error_code}</Badge></Td>
+              <Td className="text-xs">{e.error_message}</Td>
               <Td className="max-w-48 truncate font-mono text-xs text-text-3">
-                {e.raw_value ?? '—'}
+                {e.original_data ? JSON.stringify(e.original_data) : '—'}
               </Td>
             </Tr>
           ))}

@@ -57,22 +57,30 @@ export function Dashboard() {
     )
   }
   const o = overview.data
-  const openEx = o?.open_exceptions ?? 0
-  const rate = o?.match_rate ?? 0
+  const totalTxns = Object.values(o?.transactions_by_source ?? {}).reduce(
+    (a, b) => a + b, 0,
+  )
+  const internalTotal = o?.transactions_by_source?.internal ?? 0
+  const settledCount =
+    (o?.internal_settlement_states?.settled ?? 0) +
+    (o?.internal_settlement_states?.over_settled ?? 0)
+  const settledRate =
+    internalTotal > 0 ? Math.round((settledCount / internalTotal) * 100) : 0
+  const runsTotal = Object.values(o?.runs ?? {}).reduce((a, b) => a + b, 0)
 
   return (
     <div>
       <PageHeader title="Overview" description="Operations at a glance" />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Kpi label="Records reconciled" value={o?.total_transactions ?? 0} />
+        <Kpi label="Records reconciled" value={totalTxns} />
         <Kpi
-          label="Match rate"
-          value={Math.round(rate * (rate <= 1 ? 100 : 1))}
+          label="Settled rate"
+          value={settledRate}
           suffix="%"
-          sub={`${o?.total_matched ?? 0} matched`}
+          sub={`${settledCount} of ${internalTotal} internal`}
         />
-        <Kpi label="Open exceptions" value={openEx} />
-        <Kpi label="Runs" value={o?.runs_total ?? 0} />
+        <Kpi label="Open exceptions" value={o?.open_exceptions ?? 0} />
+        <Kpi label="Runs" value={runsTotal} />
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
