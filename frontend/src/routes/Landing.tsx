@@ -43,44 +43,28 @@ const RELIABILITY: [React.ComponentType<{ size?: number; className?: string }>, 
 
 const SCENARIOS = [
   {
-    caseNo: 'case 01',
-    biz: 'Glow & Co — a 12-branch salon chain',
-    accent: 'var(--internal)',
-    setup:
-      'Each branch’s POS settles in one daily bulk payment — 12 credits against 600+ individual sales in the books.',
-    engine:
-      'N:1 group matching pairs each bulk credit to its sales legs by batch + day. The three sales missing from Friday’s batch were exceptions before lunch.',
-    stats: ['600+ sales', '12 bulk credits', '3 exceptions'],
-  },
-  {
-    caseNo: 'case 02',
-    biz: 'MarketLoop — an e-commerce marketplace',
+    caseNo: '02',
+    biz: 'MarketLoop · e-commerce marketplace',
+    metric: '0.4%',
+    metricLabel: 'fee overcharge caught',
+    line: '2% + ₦100 is a declared rule — the provider quietly charging 2.4% was flagged on the first run.',
     accent: 'var(--provider)',
-    setup:
-      'Orders settle net of 2% + ₦100 — and refunds split single orders across multiple settlement legs.',
-    engine:
-      'Fee rules explain every net amount; 1:N legs pair an order to its partial settlements. A provider quietly charging 2.4% was caught on the first run.',
-    stats: ['2% + ₦100 rule', 'split legs matched', '0.4% overcharge caught'],
   },
   {
-    caseNo: 'case 03',
-    biz: 'SwiftHaul — cash-on-delivery logistics',
+    caseNo: '03',
+    biz: 'SwiftHaul · COD logistics',
+    metric: '₦82k',
+    metricLabel: 'divergent remits surfaced',
+    line: 'Weekly courier remits vs rider reports — same-reference pairs verified currency → amount → status.',
     accent: 'var(--matched)',
-    setup:
-      'Couriers remit COD collections weekly; the amounts rarely equal what riders reported.',
-    engine:
-      'Same-reference pairs get financially verified — currency → amount → status. ₦82,000 of divergent remits surfaced as typed exceptions with expected-vs-observed evidence.',
-    stats: ['weekly remits', '₦82k divergence', 'typed exceptions'],
   },
   {
-    caseNo: 'case 04',
-    biz: 'NorthPay — a payment aggregator',
+    caseNo: '04',
+    biz: 'NorthPay · payment aggregator',
+    metric: '3 banks',
+    metricLabel: 'closed audit-ready',
+    line: 'Quarterly close where every match ships a checks[] evidence table and the period seals with a frozen snapshot.',
     accent: 'var(--warn)',
-    setup:
-      'Quarterly close across three bank providers — last quarter, two “resolved” mismatches couldn’t be explained to auditors.',
-    engine:
-      'Every match carries a checks[] evidence table and the period seals with a frozen summary snapshot. The audit trail is the product.',
-    stats: ['3 providers', 'frozen snapshot', 'audit-ready'],
   },
 ]
 
@@ -463,43 +447,109 @@ export function Landing() {
             title="Four businesses, one engine"
             sub="Scenario files — the situations this product was built for."
           />
-          <div className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-2">
-            {SCENARIOS.map(({ caseNo, biz, accent, setup, engine, stats }) => (
-              <div
-                key={caseNo}
-                className="reveal overflow-hidden rounded-[10px] border border-border bg-surface-1"
-              >
-                <div
-                  className="border-b border-border px-5 py-3"
-                  style={{
-                    background: `color-mix(in oklab, ${accent} 7%, transparent)`,
-                  }}
-                >
+          <div className="mt-12 space-y-4">
+            {/* featured case — Glow & Co salon chain, N:1 */}
+            <div className="reveal grain convergence-wash relative overflow-hidden rounded-[10px] border border-border bg-surface-1">
+              <div className="grid gap-0 md:grid-cols-5">
+                <div className="p-6 md:col-span-3">
                   <p className="font-mono text-[10px] uppercase tracking-widest text-text-3">
-                    {caseNo}
+                    case 01 · featured
                   </p>
-                  <h3 className="mt-0.5 text-sm font-semibold" style={{ color: accent }}>
-                    {biz}
+                  <h3 className="mt-1.5 text-lg font-semibold text-internal">
+                    Glow &amp; Co — a 12-branch salon chain
                   </h3>
-                </div>
-                <div className="p-5">
-                  <p className="text-[13px] leading-relaxed text-text-2">{setup}</p>
-                  <p className="mt-3 border-l-2 pl-3 text-[13px] leading-relaxed text-text-1" style={{ borderColor: accent }}>
-                    {engine}
+                  <p className="mt-3 max-w-md text-[13px] leading-relaxed text-text-2">
+                    Each branch’s POS settles in one daily bulk payment — 12
+                    credits against 600+ individual sales. N:1 group matching
+                    pairs each credit to its legs by batch + day.
                   </p>
-                  <div className="mt-4 flex flex-wrap gap-1.5">
-                    {stats.map((s) => (
-                      <span
-                        key={s}
-                        className="rounded border border-border-strong bg-surface-2 px-2 py-0.5 font-mono text-[10px] text-text-2"
-                      >
-                        {s}
-                      </span>
-                    ))}
+                  <div className="mt-5 flex items-end gap-6">
+                    <div>
+                      <p className="font-mono text-4xl font-semibold tabular-nums text-warn">
+                        3
+                      </p>
+                      <p className="mt-1 text-xs text-text-3">
+                        sales missing from Friday’s batch — exceptions before lunch
+                      </p>
+                    </div>
+                    <div className="border-l border-border pl-6">
+                      <p className="font-mono text-4xl font-semibold tabular-nums text-text-1">
+                        12<span className="text-text-3">→</span>600+
+                      </p>
+                      <p className="mt-1 text-xs text-text-3">
+                        bulk credits resolved into sales legs
+                      </p>
+                    </div>
                   </div>
                 </div>
+                {/* N:1 diagram */}
+                <svg
+                  viewBox="0 0 220 150"
+                  className="h-full min-h-44 w-full md:col-span-2"
+                  aria-hidden
+                >
+                  {[
+                    [24, 30], [24, 48], [24, 66], [24, 84], [24, 102],
+                  ].map(([x, y], i) => (
+                    <g key={i}>
+                      <path
+                        d={`M 180 75 C 120 75, 70 ${y}, ${x} ${y}`}
+                        fill="none"
+                        stroke={i === 3 ? 'var(--warn)' : 'var(--matched)'}
+                        strokeWidth="1.4"
+                        opacity={i === 3 ? 0.9 : 0.55}
+                      />
+                      <circle
+                        cx={x}
+                        cy={y}
+                        r="4"
+                        fill={i === 3 ? 'var(--warn)' : 'var(--internal)'}
+                      />
+                    </g>
+                  ))}
+                  <circle cx="180" cy="75" r="9" fill="var(--provider)" />
+                  <text
+                    x="180"
+                    y="130"
+                    textAnchor="middle"
+                    className="fill-[var(--text-3)]"
+                    fontSize="9"
+                    fontFamily="var(--font-mono)"
+                  >
+                    bulk credit
+                  </text>
+                </svg>
               </div>
-            ))}
+            </div>
+
+            {/* compact cases — metric-led dossiers */}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              {SCENARIOS.map(({ caseNo, biz, metric, metricLabel, line, accent }) => (
+                <div
+                  key={caseNo}
+                  className="reveal flex flex-col rounded-[10px] border border-border bg-surface-1 p-5"
+                >
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="font-mono text-[10px] uppercase tracking-widest text-text-3">
+                      case {caseNo}
+                    </span>
+                    <span className="truncate font-mono text-[10px] text-text-3">
+                      {biz}
+                    </span>
+                  </div>
+                  <p
+                    className="mt-5 font-mono text-4xl font-semibold tabular-nums"
+                    style={{ color: accent }}
+                  >
+                    {metric}
+                  </p>
+                  <p className="mt-1 text-xs text-text-3">{metricLabel}</p>
+                  <p className="mt-4 border-t border-border pt-3 text-[13px] leading-relaxed text-text-2">
+                    {line}
+                  </p>
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* a concrete morning */}
