@@ -29,10 +29,10 @@ void main() {
   // start x at outer edge of the particle's side; converge to 0
   float x = aSide * mix(1.4, 0.0, t);
   // pairing wobble: two close bands meet
-  float y = sin(aSeed * 6.28 + uTime * 0.4) * 0.55
+  float y = sin(aSeed * 6.28 + uTime * 0.4) * 0.38
           + sin(aPhase + uTime) * 0.05;
   // squeeze pairs together near center
-  y *= mix(1.0, 0.25, smoothstep(0.55, 0.95, t));
+  y *= mix(1.0, 0.22, smoothstep(0.55, 0.95, t));
 
   vec3 pos = vec3(x * 2.4, y * 1.1, 0.0);
 
@@ -41,13 +41,14 @@ void main() {
   float conv = smoothstep(0.72, 0.95, t);
   vColor = lerp3(side, green, conv);
 
-  // fade in at spawn, soft fade after passing center
+  // fade in at spawn, soft fade after passing center — kept subtle so the
+  // headline always wins contrast
   vAlpha = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.97, 1.0, t) * 0.4);
-  vAlpha *= 0.85;
+  vAlpha *= 0.45;
 
   vec4 mv = modelViewMatrix * vec4(pos, 1.0);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = (2.2 + conv * 1.6 + fract(aSeed * 13.0) * 1.4) * (180.0 / -mv.z);
+  gl_PointSize = 2.0 + conv * 1.5 + fract(aSeed * 13.0) * 1.3;
 }
 `
 

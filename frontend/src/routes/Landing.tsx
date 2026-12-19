@@ -75,7 +75,12 @@ export function Landing() {
           <span className="font-semibold tracking-tight">SettleFlow</span>
         </div>
         <div className="flex items-center gap-3">
-          <a href="/docs" className="text-[13px] text-text-2 hover:text-text-1 transition-colors">
+          <a
+            href="http://127.0.0.1:8000/docs"
+            target="_blank"
+            rel="noreferrer"
+            className="text-[13px] text-text-2 hover:text-text-1 transition-colors"
+          >
             API docs
           </a>
           <Link to="/login">
@@ -89,6 +94,15 @@ export function Landing() {
         <Suspense fallback={null}>
           <Hero />
         </Suspense>
+        {/* contrast scrim — guarantees readable type over the particle field */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 z-[5]"
+          style={{
+            background:
+              'radial-gradient(ellipse 52% 42% at 50% 50%, var(--bg-0) 15%, color-mix(in oklab, var(--bg-0) 55%, transparent) 55%, transparent 78%)',
+          }}
+        />
         <div className="relative z-10 px-6 text-center">
           <p className="hero-line mb-4 font-mono text-xs uppercase tracking-[0.3em] text-text-3">
             reconciliation · settlement · control
@@ -105,7 +119,9 @@ export function Landing() {
           </p>
           <div className="hero-line mt-8 flex justify-center gap-3">
             <Link to="/demo"><Button>Run the live demo</Button></Link>
-            <a href="/docs"><Button variant="outline">API documentation</Button></a>
+            <a href="http://127.0.0.1:8000/docs" target="_blank" rel="noreferrer">
+              <Button variant="outline">API documentation</Button>
+            </a>
           </div>
         </div>
         <div className="absolute bottom-6 z-10 font-mono text-[10px] uppercase tracking-[0.3em] text-text-3">

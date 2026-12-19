@@ -168,7 +168,7 @@ export function MatchExplorer({ matches, internal, provider, onSelect }: Props) 
                   x={LANE_X - 12}
                   y={y + 3}
                   textAnchor="end"
-                  className="fill-[--text-2]"
+                  className="fill-[var(--text-2)]"
                   fontSize={11}
                   fontFamily="var(--font-mono)"
                 >
@@ -188,7 +188,7 @@ export function MatchExplorer({ matches, internal, provider, onSelect }: Props) 
                 <text
                   x={rightX + 12}
                   y={y + 3}
-                  className="fill-[--text-2]"
+                  className="fill-[var(--text-2)]"
                   fontSize={11}
                   fontFamily="var(--font-mono)"
                 >
