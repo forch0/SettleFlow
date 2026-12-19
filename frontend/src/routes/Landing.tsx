@@ -41,30 +41,46 @@ const RELIABILITY: [React.ComponentType<{ size?: number; className?: string }>, 
   [GitCompareArrows, 'Deterministic engine', 'Sorted iteration, injected clock, integer minor units — replayable always.'],
 ]
 
-const USE_CASES = [
+const SCENARIOS = [
   {
-    who: 'Fintech ops teams',
-    pain: 'Daily PSP settlement files vs spreadsheets',
-    gets: 'Upload → run → a typed exception queue instead of manual diffing. What took hours takes minutes.',
+    caseNo: 'case 01',
+    biz: 'Glow & Co — a 12-branch salon chain',
     accent: 'var(--internal)',
+    setup:
+      'Each branch’s POS settles in one daily bulk payment — 12 credits against 600+ individual sales in the books.',
+    engine:
+      'N:1 group matching pairs each bulk credit to its sales legs by batch + day. The three sales missing from Friday’s batch were exceptions before lunch.',
+    stats: ['600+ sales', '12 bulk credits', '3 exceptions'],
   },
   {
-    who: 'Finance managers',
-    pain: 'Period close that nobody can fully sign off',
-    gets: 'Governed close: seal only when clean, or accept exceptions on record — with a frozen summary snapshot.',
-    accent: 'var(--matched)',
-  },
-  {
-    who: 'Platform engineers',
-    pain: 'Reconciliation logic rotting inside business apps',
-    gets: 'A deterministic engine behind a versioned API — idempotent jobs, replayable runs, OpenAPI-first.',
+    caseNo: 'case 02',
+    biz: 'MarketLoop — an e-commerce marketplace',
     accent: 'var(--provider)',
+    setup:
+      'Orders settle net of 2% + ₦100 — and refunds split single orders across multiple settlement legs.',
+    engine:
+      'Fee rules explain every net amount; 1:N legs pair an order to its partial settlements. A provider quietly charging 2.4% was caught on the first run.',
+    stats: ['2% + ₦100 rule', 'split legs matched', '0.4% overcharge caught'],
   },
   {
-    who: 'Audit & compliance',
-    pain: 'Decisions nobody can explain six months later',
-    gets: 'Every match ships expected-vs-observed evidence; every action lands in append-only history.',
+    caseNo: 'case 03',
+    biz: 'SwiftHaul — cash-on-delivery logistics',
+    accent: 'var(--matched)',
+    setup:
+      'Couriers remit COD collections weekly; the amounts rarely equal what riders reported.',
+    engine:
+      'Same-reference pairs get financially verified — currency → amount → status. ₦82,000 of divergent remits surfaced as typed exceptions with expected-vs-observed evidence.',
+    stats: ['weekly remits', '₦82k divergence', 'typed exceptions'],
+  },
+  {
+    caseNo: 'case 04',
+    biz: 'NorthPay — a payment aggregator',
     accent: 'var(--warn)',
+    setup:
+      'Quarterly close across three bank providers — last quarter, two “resolved” mismatches couldn’t be explained to auditors.',
+    engine:
+      'Every match carries a checks[] evidence table and the period seals with a frozen summary snapshot. The audit trail is the product.',
+    stats: ['3 providers', 'frozen snapshot', 'audit-ready'],
   },
 ]
 
@@ -443,24 +459,45 @@ export function Landing() {
         <div className="mx-auto max-w-6xl px-6">
           <SectionHead
             n="06"
-            eyebrow="who it's for"
-            title="Built for the teams who live in this problem"
-            sub="Same engine, different jobs — pick yours."
+            eyebrow="in the wild"
+            title="Four businesses, one engine"
+            sub="Scenario files — the situations this product was built for."
           />
-          <div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {USE_CASES.map(({ who, pain, gets, accent }) => (
+          <div className="mt-12 grid grid-cols-1 gap-4 md:grid-cols-2">
+            {SCENARIOS.map(({ caseNo, biz, accent, setup, engine, stats }) => (
               <div
-                key={who}
-                className="reveal rounded-[10px] border border-border border-l-2 bg-surface-1 p-5"
-                style={{ borderLeftColor: accent }}
+                key={caseNo}
+                className="reveal overflow-hidden rounded-[10px] border border-border bg-surface-1"
               >
-                <p className="font-mono text-[10px] uppercase tracking-widest" style={{ color: accent }}>
-                  {who}
-                </p>
-                <p className="mt-3 text-sm font-medium text-text-1">“{pain}”</p>
-                <p className="mt-3 border-t border-border pt-3 text-xs leading-relaxed text-text-2">
-                  {gets}
-                </p>
+                <div
+                  className="border-b border-border px-5 py-3"
+                  style={{
+                    background: `color-mix(in oklab, ${accent} 7%, transparent)`,
+                  }}
+                >
+                  <p className="font-mono text-[10px] uppercase tracking-widest text-text-3">
+                    {caseNo}
+                  </p>
+                  <h3 className="mt-0.5 text-sm font-semibold" style={{ color: accent }}>
+                    {biz}
+                  </h3>
+                </div>
+                <div className="p-5">
+                  <p className="text-[13px] leading-relaxed text-text-2">{setup}</p>
+                  <p className="mt-3 border-l-2 pl-3 text-[13px] leading-relaxed text-text-1" style={{ borderColor: accent }}>
+                    {engine}
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-1.5">
+                    {stats.map((s) => (
+                      <span
+                        key={s}
+                        className="rounded border border-border-strong bg-surface-2 px-2 py-0.5 font-mono text-[10px] text-text-2"
+                      >
+                        {s}
+                      </span>
+                    ))}
+                  </div>
+                </div>
               </div>
             ))}
           </div>
